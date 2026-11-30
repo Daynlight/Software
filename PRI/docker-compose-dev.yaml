@@ -24,6 +24,7 @@ services:
       - USOS_SCOPES=${USOS_SCOPES}
       - FRONTEND_URL=${FRONTEND_URL}
       - SESSION_SECRET=${SESSION_SECRET}
+      - MASTER_KEY=${MASTER_KEY}
     ports:
       - "${BACKEND_PORT}:3000"
     volumes:
