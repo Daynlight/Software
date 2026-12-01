@@ -82,32 +82,45 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
   }
 
   if (members.length === 0) {
-    return <p className="py-4 text-sm text-muted">Grupa nie ma jeszcze członków.</p>;
+    return (
+      <p className="py-4 text-sm text-muted">Grupa nie ma jeszcze członków.</p>
+    );
   }
 
   return (
     <ul className="border-t border-foreground" aria-label="Członkowie grupy">
-      {members.map((member) => (
-        <li
-          key={member.id}
-          className="flex flex-col gap-2 border-b border-border py-4 sm:flex-row sm:items-baseline sm:justify-between"
-        >
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="font-serif text-xl leading-tight">
-              {member.user.firstName} {member.user.lastName}
-            </p>
-            {member.role === "LEADER" && (
-              <span className="border border-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary">
-                Lider
-              </span>
-            )}
-          </div>
-          <div className="text-sm leading-5 text-muted sm:text-right">
-            <p>Numer albumu: {member.user.studentNumber ?? "brak danych"}</p>
-            <p>{member.user.email ?? "Brak adresu e-mail"}</p>
-          </div>
-        </li>
-      ))}
+      {members.map((member) => {
+        const roleUpper = String(member.role ?? "").toUpperCase();
+        const isLeader = roleUpper === "LEADER";
+        const isPromotor = roleUpper === "PROMOTOR";
+
+        return (
+          <li
+            key={member.id}
+            className="flex flex-col gap-2 border-b border-border py-4 sm:flex-row sm:items-baseline sm:justify-between"
+          >
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="font-serif text-xl leading-tight">
+                {member.user.firstName} {member.user.lastName}
+              </p>
+              {isLeader && (
+                <span className="border border-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary">
+                  Lider
+                </span>
+              )}
+              {isPromotor && (
+                <span className="border border-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary">
+                  Promotor
+                </span>
+              )}
+            </div>
+            <div className="text-sm leading-5 text-muted sm:text-right">
+              <p>Numer albumu: {member.user.studentNumber ?? "brak danych"}</p>
+              <p>{member.user.email ?? "Brak adresu e-mail"}</p>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

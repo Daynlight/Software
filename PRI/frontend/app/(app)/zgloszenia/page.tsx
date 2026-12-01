@@ -2,15 +2,48 @@
 
 import Link from "next/link";
 import JoinRequestInbox from "../../components/groups/JoinRequestInbox";
+import PromotorRequestsInbox from "../../components/groups/PromotorRequestsInbox";
 import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
 
+type SessionUserWithRole = {
+  id: string;
+  role?: string;
+};
+
 export default function JoinRequestsPage() {
-  const user = useSessionUser();
-  const { status, group, error, refresh } = useMyGroup(user?.id ?? null);
+  const user = useSessionUser() as SessionUserWithRole | null;
+  const isPromotor = user?.role?.toUpperCase() === "PROMOTOR";
+
+  const { status, group, error, refresh } = useMyGroup(
+    isPromotor ? null : (user?.id ?? null),
+  );
 
   if (!user) {
     return <p className="text-muted">Sprawdzanie sesji…</p>;
+  }
+
+  if (isPromotor) {
+    return (
+      <div>
+        <header className="border-b border-foreground pb-6">
+          <p className="font-serif text-xl italic leading-6 text-muted">
+            Zgłoszenia
+          </p>
+          <h1 className="mt-3 font-serif text-[42px] leading-[1.03]">
+            Zgłoszenia grup do promotora
+          </h1>
+          <p className="mt-3 max-w-[65ch] text-base leading-6 text-muted">
+            Przeglądaj zgłoszenia grup studenckich, akceptuj wybrane zespoły lub
+            odrzucaj zgłoszenia. Po odrzuceniu grupa może wysłać nowe zgłoszenie.
+          </p>
+        </header>
+
+        <div className="mt-6">
+          <PromotorRequestsInbox />
+        </div>
+      </div>
+    );
   }
 
   if (status === "loading" || status === "idle") {

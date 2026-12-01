@@ -26,6 +26,9 @@ export class Group {
   @Column({ type: 'uuid' })
   leader_id: string;
 
+  @Column({ type: 'uuid', nullable: true })
+  promotor_id: string | null;
+  
   @Column({ type: 'smallint', default: 1 })
   member_count: number;
 
