@@ -21,6 +21,10 @@ export enum PromotorRequestStatus {
 @Index('IDX_promotor_requests_group_id', ['group_id'])
 @Index('IDX_promotor_requests_promotor_id', ['promotor_id'])
 @Index('IDX_promotor_requests_status', ['status'])
+@Index('UQ_promotor_requests_group_promotor_pending', ['group_id', 'promotor_id'], {
+  unique: true,
+  where: `"status" = 'PENDING'`,
+})
 export class PromotorRequest {
   @PrimaryGeneratedColumn('uuid')
   id: string;

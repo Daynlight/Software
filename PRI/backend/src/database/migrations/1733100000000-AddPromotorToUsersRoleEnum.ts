@@ -87,13 +87,20 @@ export class AddPromotorToUsersRoleEnum1733100000000
     `);
 
     await queryRunner.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS "UQ_promotor_requests_group_pending"
-      ON "promotor_requests" ("group_id")
+      DROP INDEX IF EXISTS "UQ_promotor_requests_group_pending"
+    `);
+
+    await queryRunner.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "UQ_promotor_requests_group_promotor_pending"
+      ON "promotor_requests" ("group_id", "promotor_id")
       WHERE "status" = 'PENDING'
     `);
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "UQ_promotor_requests_group_promotor_pending"`,
+    );
     await queryRunner.query(
       `DROP INDEX IF EXISTS "UQ_promotor_requests_group_pending"`,
     );

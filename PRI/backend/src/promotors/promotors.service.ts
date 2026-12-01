@@ -24,6 +24,7 @@ export interface PromotorRequestView {
   promotorName: string;
   promotorEmail: string | null;
   status: PromotorRequestStatus;
+  message: string | null;
   createdAt: Date;
 }
 
@@ -53,6 +54,7 @@ export class PromotorsService {
         : '',
       promotorEmail: req.promotor?.email ?? null,
       status: req.status,
+      message: req.message ?? null,
       createdAt: req.created_at,
     };
   }
@@ -118,7 +120,15 @@ export class PromotorsService {
       leader?: { id?: string };
       leader_id?: string;
       leaderId?: string;
+      promotor_id?: string | null;
     };
+
+    if (groupRecord.promotor_id) {
+      throw new ConflictException(
+        'Grupa ma już przypisanego promotora.',
+      );
+    }
+
     const leaderId =
       groupRecord.leader?.id ?? groupRecord.leader_id ?? groupRecord.leaderId;
     if (leaderId !== actorUserId) {
@@ -137,15 +147,16 @@ export class PromotorsService {
       );
     }
 
-    const existingPending = await this.promotorRequestsRepo.findOne({
+    const existingPendingToPromotor = await this.promotorRequestsRepo.findOne({
       where: {
         group_id: groupId,
+        promotor_id: promotorId,
         status: PromotorRequestStatus.PENDING,
       },
     });
-    if (existingPending) {
+    if (existingPendingToPromotor) {
       throw new ConflictException(
-        'Grupa ma już oczekujące zgłoszenie do promotora.',
+        'Grupa ma już oczekujące zgłoszenie do tego promotora.',
       );
     }
 
@@ -154,6 +165,7 @@ export class PromotorsService {
       promotor_id: promotorId,
       created_by_id: actorUserId,
       status: PromotorRequestStatus.PENDING,
+      message: null,
     });
 
     const saved = await this.promotorRequestsRepo.save(entity);
@@ -166,6 +178,7 @@ export class PromotorsService {
       promotorName: `${promotor.first_name} ${promotor.last_name}`,
       promotorEmail: promotor.email,
       status: saved.status,
+      message: saved.message ?? null,
       createdAt: saved.created_at,
     };
   }
@@ -216,6 +229,17 @@ export class PromotorsService {
         lockedReq.status = PromotorRequestStatus.ACCEPTED;
         const updatedReq = await manager.save(PromotorRequest, lockedReq);
 
+        await manager
+          .createQueryBuilder()
+          .delete()
+          .from(PromotorRequest)
+          .where('group_id = :groupId', { groupId: lockedReq.group_id })
+          .andWhere('id != :requestId', { requestId: lockedReq.id })
+          .andWhere('status = :status', {
+            status: PromotorRequestStatus.PENDING,
+          })
+          .execute();
+
         const promotorEntity = await this.usersService.findById(
           lockedReq.promotor_id,
         );
@@ -237,34 +261,63 @@ export class PromotorsService {
   async rejectRequest(
     requestId: string,
     actorUserId: string,
+    message?: string | null,
   ): Promise<PromotorRequestView> {
-    const req = await this.promotorRequestsRepo.findOne({
-      where: { id: requestId },
-      relations: ['promotor', 'group'],
-    });
-
-    if (!req) {
-      throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
-    }
-
-    if (req.promotor_id !== actorUserId) {
-      throw new ForbiddenException(
-        'Tylko wskazany promotor może odrzucić to zgłoszenie.',
+    const trimmedMessage = message?.trim() ?? '';
+    if (!trimmedMessage) {
+      throw new BadRequestException(
+        'Wiadomość z powodem odrzucenia jest wymagana.',
       );
     }
 
-    if (req.status !== PromotorRequestStatus.PENDING) {
-      throw new ConflictException(
-        'Można odrzucić wyłącznie zgłoszenie oczekujące.',
-      );
-    }
+    const { req, promotor, group } = await this.dataSource.transaction(
+      async (manager) => {
+        const lockedReq = await manager
+          .getRepository(PromotorRequest)
+          .createQueryBuilder('req')
+          .setLock('pessimistic_write')
+          .where('req.id = :requestId', { requestId })
+          .getOne();
 
-    req.status = PromotorRequestStatus.REJECTED;
-    const saved = await this.promotorRequestsRepo.save(req);
-    saved.promotor = req.promotor;
-    saved.group = req.group;
+        if (!lockedReq) {
+          throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
+        }
 
-    return this.toRequestView(saved);
+        if (lockedReq.promotor_id !== actorUserId) {
+          throw new ForbiddenException(
+            'Tylko wskazany promotor może odrzucić to zgłoszenie.',
+          );
+        }
+
+        if (lockedReq.status !== PromotorRequestStatus.PENDING) {
+          throw new ConflictException(
+            'Można odrzucić wyłącznie zgłoszenie oczekujące.',
+          );
+        }
+
+        lockedReq.status = PromotorRequestStatus.REJECTED;
+        lockedReq.message = trimmedMessage;
+        const savedReq = await manager.save(PromotorRequest, lockedReq);
+
+        const promotorEntity = await this.usersService.findById(
+          savedReq.promotor_id,
+        );
+        const groupEntity = await manager.findOne(Group, {
+          where: { id: savedReq.group_id },
+        });
+
+        return {
+          req: savedReq,
+          promotor: promotorEntity,
+          group: groupEntity,
+        };
+      },
+    );
+
+    req.promotor = promotor ?? undefined;
+    req.group = group ?? undefined;
+
+    return this.toRequestView(req);
   }
 
   async cancelRequest(

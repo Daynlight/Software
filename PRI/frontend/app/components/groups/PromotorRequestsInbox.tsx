@@ -2,7 +2,6 @@
 
 import { FormEvent, Fragment, useEffect, useState } from "react";
 import {
-  decideRequest,
   fetchReceivedRequests,
   PromotorRequest,
 } from "../../lib/promotors-client";
@@ -13,6 +12,37 @@ type Action = "accept" | "reject";
 
 const linkButton =
   "font-semibold text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+
+async function sendDecisionApi(
+  requestId: string,
+  action: Action,
+  message?: string,
+): Promise<void> {
+  const endpoint =
+    action === "accept"
+      ? `/api/promotors/requests/${requestId}/accept`
+      : `/api/promotors/requests/${requestId}/reject`;
+
+  const hasBody = action === "reject" || Boolean(message);
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    credentials: "include",
+    headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+    body: hasBody ? JSON.stringify({ message }) : undefined,
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const errorMessage =
+      typeof payload?.message === "string"
+        ? payload.message
+        : Array.isArray(payload?.message)
+          ? payload.message.join(", ")
+          : "Nie udało się zapisać decyzji.";
+    throw new Error(errorMessage);
+  }
+}
 
 export default function PromotorRequestsInbox() {
   const [requests, setRequests] = useState<PromotorRequest[]>([]);
@@ -70,15 +100,21 @@ export default function PromotorRequestsInbox() {
 
     setSaving(true);
     setNoteError(null);
+    setActionError(null);
 
     try {
-      await decideRequest(deciding.request.id, deciding.action, text);
+      await sendDecisionApi(
+        deciding.request.id,
+        deciding.action,
+        text || undefined,
+      );
       setMessage(
         deciding.action === "accept"
           ? "Zgłoszenie zostało zaakceptowane."
           : "Zgłoszenie zostało odrzucone.",
       );
       setDeciding(null);
+      setNote("");
     } catch (cause) {
       setActionError(
         cause instanceof Error ? cause.message : "Nie udało się zapisać decyzji.",
@@ -194,7 +230,6 @@ export default function PromotorRequestsInbox() {
                     <td className="px-[10px] py-[17px]">
                       <RequestStatusBadge status={request.status} />
                     </td>
-                    {/* The backend does not return `message` yet; it shows up once it does. */}
                     <td className="whitespace-pre-wrap break-words px-[10px] py-[19px]">
                       {request.message?.trim() || "—"}
                     </td>
@@ -245,7 +280,10 @@ export default function PromotorRequestsInbox() {
                             rows={3}
                             maxLength={1000}
                             value={note}
-                            onChange={(e) => setNote(e.target.value)}
+                            onChange={(e) => {
+                              setNote(e.target.value);
+                              if (noteError) setNoteError(null);
+                            }}
                             className="w-full rounded-lg border border-field bg-white px-4 py-2 font-inter text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                           />
                           {noteError && (
@@ -268,7 +306,10 @@ export default function PromotorRequestsInbox() {
                             <button
                               type="button"
                               disabled={saving}
-                              onClick={() => setDeciding(null)}
+                              onClick={() => {
+                                setDeciding(null);
+                                setNoteError(null);
+                              }}
                               className={linkButton}
                             >
                               Anuluj

@@ -1,9 +1,13 @@
 import {
+  BadRequestException,
   Body,
+  ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
@@ -24,7 +28,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { UsosSessionUser } from '../auth/auth.types';
 import { SessionGuard } from '../auth/session.guard';
@@ -38,6 +42,12 @@ import { PromotorSummary } from './promotors.types';
 export class CreatePromotorRequestDto {
   @IsUUID()
   promotorId: string;
+}
+
+export class RejectPromotorRequestDto {
+  @IsOptional()
+  @IsString()
+  message?: string;
 }
 
 @ApiTags('promotors')
@@ -127,12 +137,14 @@ export class PromotorsController {
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest przypisanym promotorem' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
+  @ApiBadRequestResponse({ description: 'Wiadomość z powodem odrzucenia jest wymagana' })
   @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
   rejectRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() dto: RejectPromotorRequestDto,
   ): Promise<PromotorRequestView> {
-    return this.promotorsService.rejectRequest(requestId, user.id);
+    return this.promotorsService.rejectRequest(requestId, user.id, dto?.message);
   }
 
   @Post('requests/:requestId/cancel')
