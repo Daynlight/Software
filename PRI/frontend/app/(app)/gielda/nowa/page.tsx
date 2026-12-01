@@ -3,6 +3,7 @@
 import Link from "next/link";
 import CreateGroupForm from "../../../components/groups/CreateGroupForm";
 import { useSessionUser } from "../../../lib/use-session-user";
+import { canUseGroups } from "../../../lib/roles";
 
 export default function NewGroupPage() {
   const user = useSessionUser();
@@ -11,7 +12,7 @@ export default function NewGroupPage() {
     return <p className="text-muted">Sprawdzanie sesji…</p>;
   }
 
-  if (user.role === "OTHER") {
+  if (!canUseGroups(user.role)) {
     return (
       <div className="max-w-[65ch]">
         <h1 className="font-serif text-[42px] leading-tight">Utwórz grupę</h1>

@@ -1,189 +1,300 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, Fragment, useEffect, useState } from "react";
+import {
+  decideRequest,
+  fetchReceivedRequests,
+  PromotorRequest,
+} from "../../lib/promotors-client";
+import PromotorGroupPreview from "./PromotorGroupPreview";
+import RequestStatusBadge from "./RequestStatusBadge";
 
-type RequestStatus = "PENDING" | "ACCEPTED" | "REJECTED";
+type Action = "accept" | "reject";
 
-type PromotorRequestItem = {
-  id: string;
-  groupId: string;
-  groupName: string;
-  promotorId: string;
-  promotorName: string;
-  promotorEmail: string | null;
-  status: RequestStatus;
-  createdAt: string;
-};
-
-const STATUS_LABELS: Record<RequestStatus, string> = {
-  PENDING: "Oczekujące",
-  ACCEPTED: "Zaakceptowane",
-  REJECTED: "Odrzucone",
-};
+const linkButton =
+  "font-semibold text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
 
 export default function PromotorRequestsInbox() {
-  const [requests, setRequests] = useState<PromotorRequestItem[]>([]);
-  const [onlyPending, setOnlyPending] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [actingId, setActingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
-
-  const loadRequests = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const query = onlyPending ? "?status=PENDING" : "";
-      const res = await fetch(`/api/promotors/requests${query}`, {
-        credentials: "include",
-      });
-
-      if (!res.ok) {
-        throw new Error("Nie udało się pobrać zgłoszeń do promotora.");
-      }
-
-      const data: PromotorRequestItem[] = await res.json();
-      setRequests(data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Nie udało się pobrać zgłoszeń do promotora.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [onlyPending]);
+  const [requests, setRequests] = useState<PromotorRequest[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [onlyPending, setOnlyPending] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState<{
+    request: PromotorRequest;
+    action: Action;
+  } | null>(null);
+  const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
-    void loadRequests();
-  }, [loadRequests]);
+    let active = true;
 
-  async function handleDecision(requestId: string, action: "accept" | "reject") {
-    setActingId(requestId);
-    setError(null);
-    setInfoMessage(null);
-
-    try {
-      const res = await fetch(`/api/promotors/requests/${requestId}/${action}`, {
-        method: "POST",
-        credentials: "include",
+    fetchReceivedRequests()
+      .then((items) => {
+        if (active) {
+          setRequests(items);
+          setStatus("ready");
+        }
+      })
+      .catch(() => {
+        if (active) setStatus("error");
       });
 
-      const data = await res.json().catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
-      if (!res.ok) {
-        throw new Error(
-          data?.message ?? "Nie udało się zapisać decyzji promotora.",
-        );
-      }
+  function openDecision(request: PromotorRequest, action: Action) {
+    setDeciding({ request, action });
+    setNote("");
+    setNoteError(null);
+    setMessage(null);
+    setActionError(null);
+  }
 
-      if (action === "accept") {
-        setInfoMessage("Zgłoszenie zostało zaakceptowane.");
-      } else {
-        setInfoMessage(
-          "Zgłoszenie zostało odrzucone. Grupa może wysłać nowe zgłoszenie.",
-        );
-      }
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!deciding) return;
 
-      await loadRequests();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Nie udało się zapisać decyzji promotora.",
+    const text = note.trim();
+
+    if (deciding.action === "reject" && !text) {
+      setNoteError("Podaj uzasadnienie odrzucenia.");
+      return;
+    }
+
+    setSaving(true);
+    setNoteError(null);
+
+    try {
+      await decideRequest(deciding.request.id, deciding.action, text);
+      setMessage(
+        deciding.action === "accept"
+          ? "Zgłoszenie zostało zaakceptowane."
+          : "Zgłoszenie zostało odrzucone.",
+      );
+      setDeciding(null);
+    } catch (cause) {
+      setActionError(
+        cause instanceof Error ? cause.message : "Nie udało się zapisać decyzji.",
       );
     } finally {
-      setActingId(null);
+      setSaving(false);
+      setReloadKey((key) => key + 1);
     }
   }
 
+  const visible = onlyPending
+    ? requests.filter((r) => r.status === "PENDING")
+    : requests;
+
   return (
-    <div className="space-y-4">
+    <section aria-labelledby="received-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-serif text-2xl">Zgłoszenia grup do promotora</h2>
-        <button
-          type="button"
-          onClick={() => setOnlyPending((prev) => !prev)}
-          className="min-h-10 border border-foreground px-3.5 py-2 text-xs font-semibold"
-        >
-          {onlyPending ? "Pokaż wszystkie" : "Tylko oczekujące"}
-        </button>
+        <h2 id="received-title" className="font-serif text-[26px] leading-8">
+          Otrzymane zgłoszenia
+        </h2>
+        <label className="flex min-h-10 items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={onlyPending}
+            onChange={(e) => setOnlyPending(e.target.checked)}
+          />
+          Tylko oczekujące
+        </label>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="max-w-[60ch] border-l-2 border-danger py-2 pl-4 text-sm text-danger"
-        >
-          {error}
+      {message && (
+        <p role="status" className="mt-2 text-sm font-medium text-primary">
+          {message}
+        </p>
+      )}
+      {actionError && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {actionError}
+        </p>
+      )}
+
+      {status === "loading" && (
+        <p role="status" className="mt-4 text-muted">
+          Ładowanie zgłoszeń…
+        </p>
+      )}
+
+      {status === "error" && (
+        <div role="alert" className="mt-4">
+          <p className="text-sm text-danger">Nie udało się pobrać zgłoszeń.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setStatus("loading");
+              setReloadKey((key) => key + 1);
+            }}
+            className="mt-2 text-sm underline"
+          >
+            Spróbuj ponownie
+          </button>
         </div>
       )}
 
-      {infoMessage && (
-        <p className="text-sm font-medium text-primary">{infoMessage}</p>
+      {status === "ready" && visible.length === 0 && (
+        <p className="mt-4 text-muted">Brak zgłoszeń.</p>
       )}
 
-      {loading ? (
-        <p className="text-sm text-muted">Ładowanie zgłoszeń…</p>
-      ) : requests.length === 0 ? (
-        <p className="text-sm text-muted">
-          {onlyPending
-            ? "Brak oczekujących zgłoszeń grup."
-            : "Brak zgłoszeń przypisanych do promotora."}
-        </p>
-      ) : (
-        <ul className="divide-y divide-foreground/15 border-t border-b border-foreground/15">
-          {requests.map((req) => (
-            <li
-              key={req.id}
-              className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm"
-            >
-              <div>
-                <p className="font-medium">
-                  {req.groupName || `Grupa ${req.groupId}`}
-                </p>
-                <p className="text-xs text-muted">
-                  Wysłano: {new Date(req.createdAt).toLocaleString("pl-PL")}
-                </p>
-                {req.status === "REJECTED" && (
-                  <p className="mt-1 text-xs text-muted">
-                    Zgłoszenie odrzucone — grupa może wysłać nowe zgłoszenie.
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="border border-foreground/30 px-2.5 py-1 text-xs font-semibold">
-                  {STATUS_LABELS[req.status]}
-                </span>
-
-                {req.status === "PENDING" && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={actingId === req.id}
-                      onClick={() => void handleDecision(req.id, "accept")}
-                      className="min-h-10 rounded-[2px] bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                    >
-                      {actingId === req.id ? "Zapisywanie…" : "Zaakceptuj"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actingId === req.id}
-                      onClick={() => void handleDecision(req.id, "reject")}
-                      className="min-h-10 rounded-[2px] border border-danger px-4 py-2 text-xs font-semibold text-danger disabled:opacity-50"
-                    >
-                      {actingId === req.id ? "Zapisywanie…" : "Odrzuć"}
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+      {status === "ready" && visible.length > 0 && (
+        <div className="mt-1 overflow-x-auto">
+          <table className="w-full min-w-[648px] table-fixed text-left text-[13px] leading-[19px]">
+            <thead className="bg-alt text-xs leading-[18px]">
+              <tr>
+                <th scope="col" className="px-[10px] py-[13px] font-medium">
+                  Grupa
+                </th>
+                <th scope="col" className="w-24 px-[10px] font-medium">
+                  Otrzymano
+                </th>
+                <th scope="col" className="w-36 px-[10px] font-medium">
+                  Status
+                </th>
+                <th scope="col" className="px-[10px] font-medium">
+                  Przesłane uwagi
+                </th>
+                <th scope="col" className="w-40 px-[10px] font-medium">
+                  Akcja
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((request) => (
+                <Fragment key={request.id}>
+                  <tr className="border-b border-border align-top">
+                    <td className="break-words px-[10px] py-[19px]">
+                      <button
+                        type="button"
+                        aria-expanded={openId === request.id}
+                        onClick={() =>
+                          setOpenId((id) => (id === request.id ? null : request.id))
+                        }
+                        className={`text-left ${linkButton}`}
+                      >
+                        {request.groupName}
+                      </button>
+                    </td>
+                    <td className="px-[10px] py-[19px] text-xs leading-[19px]">
+                      {new Date(request.createdAt).toLocaleDateString("pl-PL", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td className="px-[10px] py-[17px]">
+                      <RequestStatusBadge status={request.status} />
+                    </td>
+                    {/* The backend does not return `message` yet; it shows up once it does. */}
+                    <td className="whitespace-pre-wrap break-words px-[10px] py-[19px]">
+                      {request.message?.trim() || "—"}
+                    </td>
+                    <td className="px-[10px] py-[19px]">
+                      {request.status === "PENDING" ? (
+                        <div className="flex flex-wrap gap-x-4 gap-y-2">
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => openDecision(request, "accept")}
+                            aria-label={`Akceptuj: ${request.groupName}`}
+                            className={linkButton}
+                          >
+                            Akceptuj
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => openDecision(request, "reject")}
+                            aria-label={`Odrzuć: ${request.groupName}`}
+                            className={linkButton}
+                          >
+                            Odrzuć
+                          </button>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                  {deciding?.request.id === request.id && (
+                    <tr className="border-b border-border bg-surface">
+                      <td colSpan={5} className="px-[10px] py-4">
+                        <form onSubmit={handleSubmit} className="max-w-[640px] space-y-3">
+                          <label
+                            htmlFor={`note-${request.id}`}
+                            className="block text-sm font-medium"
+                          >
+                            {deciding.action === "accept"
+                              ? "Uwagi dla grupy (opcjonalnie)"
+                              : "Uzasadnienie odrzucenia (wymagane)"}
+                          </label>
+                          {deciding.action === "accept" && (
+                            <p className="text-sm">Akceptacji nie można cofnąć.</p>
+                          )}
+                          <textarea
+                            id={`note-${request.id}`}
+                            rows={3}
+                            maxLength={1000}
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                            className="w-full rounded-lg border border-field bg-white px-4 py-2 font-inter text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          />
+                          {noteError && (
+                            <p role="alert" className="text-sm text-danger">
+                              {noteError}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-4">
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              className="rounded-[2px] bg-primary px-5 py-[11px] text-[15px] font-semibold leading-5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                            >
+                              {saving
+                                ? "Zapisywanie…"
+                                : deciding.action === "accept"
+                                  ? "Potwierdź akceptację"
+                                  : "Potwierdź odrzucenie"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => setDeciding(null)}
+                              className={linkButton}
+                            >
+                              Anuluj
+                            </button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                  {openId === request.id && (
+                    <tr className="border-b border-border bg-surface">
+                      <td colSpan={5} className="px-[10px] py-4">
+                        <PromotorGroupPreview
+                          groupId={request.groupId}
+                          groupName={request.groupName}
+                          accepted={request.status === "ACCEPTED"}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

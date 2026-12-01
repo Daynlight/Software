@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getGroupMembers, GroupMember } from "../../lib/groups-client";
+import RoleBadge from "./RoleBadge";
 
 export default function GroupMembers({ groupId }: { groupId: string }) {
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -103,16 +104,8 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
               <p className="font-serif text-xl leading-tight">
                 {member.user.firstName} {member.user.lastName}
               </p>
-              {isLeader && (
-                <span className="border border-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary">
-                  Lider
-                </span>
-              )}
-              {isPromotor && (
-                <span className="border border-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary">
-                  Promotor
-                </span>
-              )}
+              {isLeader && <RoleBadge label="Lider" />}
+              {isPromotor && <RoleBadge label="Promotor" />}
             </div>
             <div className="text-sm leading-5 text-muted sm:text-right">
               <p>Numer albumu: {member.user.studentNumber ?? "brak danych"}</p>

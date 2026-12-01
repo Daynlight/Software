@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import JoinRequestInbox from "../../components/groups/JoinRequestInbox";
+import PromotorApplications from "../../components/groups/PromotorApplications";
 import PromotorRequestsInbox from "../../components/groups/PromotorRequestsInbox";
 import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
@@ -114,44 +114,12 @@ export default function JoinRequestsPage() {
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div>
-        <header className="border-b border-foreground pb-6">
-          <p className="font-serif text-xl italic leading-6 text-muted">
-            Zgłoszenia
-          </p>
-          <h1 className="mt-3 font-serif text-[42px] leading-[1.03]">
-            Kto chce dołączyć do „{group.name}”?
-          </h1>
-          <p className="mt-3 max-w-[60ch] text-base leading-6 text-muted">
-            Sprawdź profil i numer albumu, a potem zaakceptuj lub odrzuć prośbę.
-            Po akceptacji osoba od razu zostaje członkiem grupy.
-          </p>
-        </header>
-
-        <div className="mt-6">
-          <JoinRequestInbox groupId={group.id} onChanged={() => void refresh()} />
-        </div>
-      </div>
-
-      <aside className="border-t border-foreground pt-4">
-        <h2 className="font-serif text-xl">Skład grupy</h2>
-        <p className="mt-3 text-4xl">
-          <span className="font-logo text-primary">{group.memberCount}</span>
-          <span className="text-base text-muted"> z {group.maxMembers} osób</span>
-        </p>
-        <p className="mt-3 text-sm leading-6 text-muted">
-          {group.isFull
-            ? "Grupa jest pełna. Nowe prośby nie mogą zostać zaakceptowane."
-            : `Wolne miejsca: ${group.freeSlots}. Pamiętaj, że powyżej pięciu osób projekt może być trudniejszy w koordynacji.`}
-        </p>
-        <Link
-          href="/moja-grupa"
-          className="mt-5 inline-block text-sm font-semibold text-primary underline underline-offset-4"
-        >
-          Wróć do mojej grupy
-        </Link>
-      </aside>
-    </div>
+    <PromotorApplications
+      groupId={group.id}
+      groupName={group.name}
+      groupDescription={group.description}
+      memberCount={group.memberCount}
+      maxMembers={group.maxMembers}
+    />
   );
 }

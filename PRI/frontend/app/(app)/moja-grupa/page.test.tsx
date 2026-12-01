@@ -180,10 +180,6 @@ describe("MyGroupPage", () => {
     expect(screen.getByText("Oczekujące prośby")).toBeInTheDocument();
     expect(screen.getByText("members:group-1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "inbox:group-1" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Otwórz pełną listę" })).toHaveAttribute(
-      "href",
-      "/zgloszenia",
-    );
     expect(screen.getByText("leave:true")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "inbox:group-1" }));
