@@ -1,345 +1,182 @@
-"use client";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import PromotorRequestsInbox from "./PromotorRequestsInbox";
 
-import { FormEvent, Fragment, useEffect, useState } from "react";
-import {
-  fetchReceivedRequests,
-  PromotorRequest,
-} from "../../lib/promotors-client";
-import PromotorGroupPreview from "./PromotorGroupPreview";
-import RequestStatusBadge from "./RequestStatusBadge";
+jest.mock("./PromotorGroupPreview", () => ({
+  __esModule: true,
+  default: ({ groupId }: { groupId: string }) => <p>preview:{groupId}</p>,
+}));
 
-type Action = "accept" | "reject";
+const fetchMock = jest.fn();
+const pending = {
+  id: "request-1",
+  groupId: "group-1",
+  groupName: "Zespół A",
+  promotorId: "promotor-1",
+  promotorName: "Anna Nowak",
+  promotorEmail: null,
+  status: "PENDING",
+  message: null,
+  createdAt: "2026-11-02T10:00:00.000Z",
+};
 
-const linkButton =
-  "font-semibold text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+function response(body: unknown, ok = true): Response {
+  return {
+    ok,
+    status: ok ? 200 : 409,
+    json: () => Promise.resolve(body),
+  } as Response;
+}
 
-async function sendDecisionApi(
-  requestId: string,
-  action: Action,
-  message?: string,
-): Promise<void> {
-  const endpoint =
-    action === "accept"
-      ? `/api/promotors/requests/${requestId}/accept`
-      : `/api/promotors/requests/${requestId}/reject`;
+/** GET requests receive successive lists; POST uses a separate response. */
+function mockApi(lists: unknown[][], post = response({})) {
+  let index = 0;
+  fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+    if (init?.method === "POST") return Promise.resolve(post);
+    const items = lists[Math.min(index, lists.length - 1)];
+    index += 1;
+    return Promise.resolve(response(items));
+  });
+}
 
-  const shouldSendBody = action === "reject" || Boolean(message);
+beforeEach(() => {
+  fetchMock.mockReset();
+  global.fetch = fetchMock as unknown as typeof fetch;
+});
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    credentials: "include",
-    ...(shouldSendBody
-      ? {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
-        }
-      : {}),
+describe("PromotorRequestsInbox", () => {
+  it("loads requests and displays their groups", async () => {
+    mockApi([[pending]]);
+
+    render(<PromotorRequestsInbox />);
+
+    expect(await screen.findByRole("button", { name: "Zespół A" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Akceptuj: Zespół A" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Odrzuć: Zespół A" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/promotors/requests",
+      expect.objectContaining({ credentials: "same-origin" }),
+    );
   });
 
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const errorMessage =
-      typeof payload?.message === "string"
-        ? payload.message
-        : Array.isArray(payload?.message)
-          ? payload.message.join(", ")
-          : "Nie udało się zapisać decyzji.";
-    throw new Error(errorMessage);
-  }
-}
+  it("shows empty state", async () => {
+    mockApi([[]]);
+    render(<PromotorRequestsInbox />);
 
-export default function PromotorRequestsInbox() {
-  const [requests, setRequests] = useState<PromotorRequest[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [reloadKey, setReloadKey] = useState(0);
-  const [onlyPending, setOnlyPending] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [deciding, setDeciding] = useState<{
-    request: PromotorRequest;
-    action: Action;
-  } | null>(null);
-  const [note, setNote] = useState("");
-  const [noteError, setNoteError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+    expect(await screen.findByText("Brak zgłoszeń.")).toBeInTheDocument();
+  });
 
-  useEffect(() => {
-    let active = true;
+  it("filters only pending requests", async () => {
+    mockApi([[pending, { ...pending, id: "request-2", groupName: "Zespół B", status: "REJECTED" }]]);
+    render(<PromotorRequestsInbox />);
 
-    fetchReceivedRequests()
-      .then((items) => {
-        if (active) {
-          setRequests(items);
-          setStatus("ready");
-        }
-      })
-      .catch(() => {
-        if (active) setStatus("error");
-      });
+    expect(await screen.findByRole("button", { name: "Zespół B" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tylko oczekujące" }));
 
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
+    expect(screen.getByRole("button", { name: "Zespół A" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zespół B" })).not.toBeInTheDocument();
+  });
 
-  function openDecision(request: PromotorRequest, action: Action) {
-    setDeciding({ request, action });
-    setNote("");
-    setNoteError(null);
-    setMessage(null);
-    setActionError(null);
-  }
+  it("opens and closes group preview", async () => {
+    mockApi([[pending]]);
+    render(<PromotorRequestsInbox />);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!deciding) return;
+    const groupButton = await screen.findByRole("button", { name: "Zespół A" });
+    fireEvent.click(groupButton);
+    expect(screen.getByText("preview:group-1")).toBeInTheDocument();
+    fireEvent.click(groupButton);
+    expect(screen.queryByText("preview:group-1")).not.toBeInTheDocument();
+  });
 
-    const text = note.trim();
+  it("accepts a request without optional note and refreshes the list", async () => {
+    mockApi([[pending], [{ ...pending, status: "ACCEPTED" }]]);
+    render(<PromotorRequestsInbox />);
 
-    if (deciding.action === "reject" && !text) {
-      setNoteError("Podaj uzasadnienie odrzucenia.");
-      return;
-    }
+    fireEvent.click(await screen.findByRole("button", { name: "Akceptuj: Zespół A" }));
+    expect(screen.getByText("Uwagi dla grupy (opcjonalnie)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Potwierdź akceptację" }));
 
-    setSaving(true);
-    setNoteError(null);
-    setActionError(null);
+    expect(
+      await screen.findByText(
+        "Zgłoszenie zostało zaakceptowane przez promotora; oczekuje na potwierdzenie grupy.",
+      ),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/promotors/requests/request-1/accept",
+      { method: "POST", credentials: "include" },
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  });
 
-    try {
-      await sendDecisionApi(
-        deciding.request.id,
-        deciding.action,
-        text || undefined,
-      );
-      setMessage(
-        deciding.action === "accept"
-          ? "Zgłoszenie zostało zaakceptowane."
-          : "Zgłoszenie zostało odrzucone.",
-      );
-      setDeciding(null);
-      setNote("");
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : "Nie udało się zapisać decyzji.",
-      );
-    } finally {
-      setSaving(false);
-      setReloadKey((key) => key + 1);
-    }
-  }
+  it("accepts a request with an optional, trimmed note", async () => {
+    mockApi([[pending], [pending]]);
+    render(<PromotorRequestsInbox />);
+    fireEvent.click(await screen.findByRole("button", { name: "Akceptuj: Zespół A" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Uwagi dla grupy (opcjonalnie)" }), {
+      target: { value: "  Dobry temat  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Potwierdź akceptację" }));
 
-  const visible = onlyPending
-    ? requests.filter((r) => r.status === "PENDING")
-    : requests;
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/promotors/requests/request-1/accept",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ message: "Dobry temat" }),
+        }),
+      ),
+    );
+  });
 
-  return (
-    <section aria-labelledby="received-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="received-title" className="font-serif text-[26px] leading-8">
-          Otrzymane zgłoszenia
-        </h2>
-        <label className="flex min-h-10 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={onlyPending}
-            onChange={(e) => setOnlyPending(e.target.checked)}
-          />
-          Tylko oczekujące
-        </label>
-      </div>
+  it("requires a reason before rejecting a request", async () => {
+    mockApi([[pending]]);
+    render(<PromotorRequestsInbox />);
 
-      {message && (
-        <p role="status" className="mt-2 text-sm font-medium text-primary">
-          {message}
-        </p>
-      )}
-      {actionError && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {actionError}
-        </p>
-      )}
+    fireEvent.click(await screen.findByRole("button", { name: "Odrzuć: Zespół A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Potwierdź odrzucenie" }));
 
-      {status === "loading" && (
-        <p role="status" className="mt-4 text-muted">
-          Ładowanie zgłoszeń…
-        </p>
-      )}
+    expect(screen.getByRole("alert")).toHaveTextContent("Podaj uzasadnienie odrzucenia.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
-      {status === "error" && (
-        <div role="alert" className="mt-4">
-          <p className="text-sm text-danger">Nie udało się pobrać zgłoszeń.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setStatus("loading");
-              setReloadKey((key) => key + 1);
-            }}
-            className="mt-2 text-sm underline"
-          >
-            Spróbuj ponownie
-          </button>
-        </div>
-      )}
+  it("rejects a request with a trimmed reason", async () => {
+    mockApi([[pending], [{ ...pending, status: "REJECTED" }]]);
+    render(<PromotorRequestsInbox />);
 
-      {status === "ready" && visible.length === 0 && (
-        <p className="mt-4 text-muted">Brak zgłoszeń.</p>
-      )}
+    fireEvent.click(await screen.findByRole("button", { name: "Odrzuć: Zespół A" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Uzasadnienie odrzucenia (wymagane)" }), {
+      target: { value: "  Za duży zakres  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Potwierdź odrzucenie" }));
 
-      {status === "ready" && visible.length > 0 && (
-        <div className="mt-1 overflow-x-auto">
-          <table className="w-full min-w-[648px] table-fixed text-left text-[13px] leading-[19px]">
-            <thead className="bg-alt text-xs leading-[18px]">
-              <tr>
-                <th scope="col" className="px-[10px] py-[13px] font-medium">
-                  Grupa
-                </th>
-                <th scope="col" className="w-24 px-[10px] font-medium">
-                  Otrzymano
-                </th>
-                <th scope="col" className="w-36 px-[10px] font-medium">
-                  Status
-                </th>
-                <th scope="col" className="px-[10px] font-medium">
-                  Przesłane uwagi
-                </th>
-                <th scope="col" className="w-40 px-[10px] font-medium">
-                  Akcja
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((request) => (
-                <Fragment key={request.id}>
-                  <tr className="border-b border-border align-top">
-                    <td className="break-words px-[10px] py-[19px]">
-                      <button
-                        type="button"
-                        aria-expanded={openId === request.id}
-                        onClick={() =>
-                          setOpenId((id) => (id === request.id ? null : request.id))
-                        }
-                        className={`text-left ${linkButton}`}
-                      >
-                        {request.groupName}
-                      </button>
-                    </td>
-                    <td className="px-[10px] py-[19px] text-xs leading-[19px]">
-                      {new Date(request.createdAt).toLocaleDateString("pl-PL", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td className="px-[10px] py-[17px]">
-                      <RequestStatusBadge status={request.status} />
-                    </td>
-                    <td className="whitespace-pre-wrap break-words px-[10px] py-[19px]">
-                      {request.message?.trim() || "—"}
-                    </td>
-                    <td className="px-[10px] py-[19px]">
-                      {request.status === "PENDING" ? (
-                        <div className="flex flex-wrap gap-x-4 gap-y-2">
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => openDecision(request, "accept")}
-                            aria-label={`Akceptuj: ${request.groupName}`}
-                            className={linkButton}
-                          >
-                            Akceptuj
-                          </button>
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => openDecision(request, "reject")}
-                            aria-label={`Odrzuć: ${request.groupName}`}
-                            className={linkButton}
-                          >
-                            Odrzuć
-                          </button>
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                  {deciding?.request.id === request.id && (
-                    <tr className="border-b border-border bg-surface">
-                      <td colSpan={5} className="px-[10px] py-4">
-                        <form onSubmit={handleSubmit} className="max-w-[640px] space-y-3">
-                          <label
-                            htmlFor={`note-${request.id}`}
-                            className="block text-sm font-medium"
-                          >
-                            {deciding.action === "accept"
-                              ? "Uwagi dla grupy (opcjonalnie)"
-                              : "Uzasadnienie odrzucenia (wymagane)"}
-                          </label>
-                          {deciding.action === "accept" && (
-                            <p className="text-sm">Akceptacji nie można cofnąć.</p>
-                          )}
-                          <textarea
-                            id={`note-${request.id}`}
-                            rows={3}
-                            maxLength={1000}
-                            value={note}
-                            onChange={(e) => {
-                              setNote(e.target.value);
-                              if (noteError) setNoteError(null);
-                            }}
-                            className="w-full rounded-lg border border-field bg-white px-4 py-2 font-inter text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                          />
-                          {noteError && (
-                            <p role="alert" className="text-sm text-danger">
-                              {noteError}
-                            </p>
-                          )}
-                          <div className="flex flex-wrap items-center gap-4">
-                            <button
-                              type="submit"
-                              disabled={saving}
-                              className="rounded-[2px] bg-primary px-5 py-[11px] text-[15px] font-semibold leading-5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
-                            >
-                              {saving
-                                ? "Zapisywanie…"
-                                : deciding.action === "accept"
-                                  ? "Potwierdź akceptację"
-                                  : "Potwierdź odrzucenie"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => {
-                                setDeciding(null);
-                                setNoteError(null);
-                              }}
-                              className={linkButton}
-                            >
-                              Anuluj
-                            </button>
-                          </div>
-                        </form>
-                      </td>
-                    </tr>
-                  )}
-                  {openId === request.id && (
-                    <tr className="border-b border-border bg-surface">
-                      <td colSpan={5} className="px-[10px] py-4">
-                        <PromotorGroupPreview
-                          groupId={request.groupId}
-                          groupName={request.groupName}
-                          accepted={request.status === "ACCEPTED"}
-                        />
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
+    expect(await screen.findByText("Zgłoszenie zostało odrzucone.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/promotors/requests/request-1/reject",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify({ message: "Za duży zakres" }),
+      }),
+    );
+  });
+
+  it("shows the backend error when a decision fails", async () => {
+    mockApi([[pending], [pending]], response({ message: "Brak uprawnień" }, false));
+    render(<PromotorRequestsInbox />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Akceptuj: Zespół A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Potwierdź akceptację" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Brak uprawnień");
+  });
+
+  it("shows a loading error and retries", async () => {
+    fetchMock
+      .mockResolvedValueOnce(response({ message: "Server error" }, false))
+      .mockResolvedValueOnce(response([pending]));
+    render(<PromotorRequestsInbox />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Spróbuj ponownie" }));
+    expect(await screen.findByRole("button", { name: "Zespół A" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
