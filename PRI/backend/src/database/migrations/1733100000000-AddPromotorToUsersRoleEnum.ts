@@ -43,12 +43,18 @@ export class AddPromotorToUsersRoleEnum1733100000000
       DO $$ BEGIN
         CREATE TYPE "promotor_requests_status_enum" AS ENUM (
           'PENDING',
+          'ACCEPTED_BY_PROMOTOR',
           'ACCEPTED',
           'REJECTED'
         );
       EXCEPTION
         WHEN duplicate_object THEN NULL;
       END $$;
+    `);
+
+    await queryRunner.query(`
+      ALTER TYPE "promotor_requests_status_enum"
+      ADD VALUE IF NOT EXISTS 'ACCEPTED_BY_PROMOTOR'
     `);
 
     await queryRunner.query(`
@@ -59,6 +65,8 @@ export class AddPromotorToUsersRoleEnum1733100000000
         "created_by_id" uuid,
         "status" "promotor_requests_status_enum" NOT NULL DEFAULT 'PENDING',
         "message" text,
+        "promotor_responded_at" TIMESTAMPTZ,
+        "group_responded_at" TIMESTAMPTZ,
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         CONSTRAINT "PK_promotor_requests_id" PRIMARY KEY ("id"),
@@ -69,6 +77,16 @@ export class AddPromotorToUsersRoleEnum1733100000000
         CONSTRAINT "FK_promotor_requests_created_by" FOREIGN KEY ("created_by_id")
           REFERENCES "users"("id") ON DELETE SET NULL
       )
+    `);
+
+    await queryRunner.query(`
+      ALTER TABLE "promotor_requests"
+      ADD COLUMN IF NOT EXISTS "promotor_responded_at" TIMESTAMPTZ
+    `);
+
+    await queryRunner.query(`
+      ALTER TABLE "promotor_requests"
+      ADD COLUMN IF NOT EXISTS "group_responded_at" TIMESTAMPTZ
     `);
 
     await queryRunner.query(`
@@ -91,13 +109,20 @@ export class AddPromotorToUsersRoleEnum1733100000000
     `);
 
     await queryRunner.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS "UQ_promotor_requests_group_promotor_pending"
+      DROP INDEX IF EXISTS "UQ_promotor_requests_group_promotor_pending"
+    `);
+
+    await queryRunner.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "UQ_promotor_requests_group_promotor_active"
       ON "promotor_requests" ("group_id", "promotor_id")
-      WHERE "status" = 'PENDING'
+      WHERE "status" IN ('PENDING', 'ACCEPTED_BY_PROMOTOR')
     `);
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "UQ_promotor_requests_group_promotor_active"`,
+    );
     await queryRunner.query(
       `DROP INDEX IF EXISTS "UQ_promotor_requests_group_promotor_pending"`,
     );
