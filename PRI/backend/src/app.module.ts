@@ -7,6 +7,7 @@ import configuration from './config/configuration';
 import { validateEnvironment } from './config/environment';
 import { DatabaseModule } from './database/database.module';
 import { GroupsModule } from './groups/groups.module';
+import { PromotorsModule } from './promotors/promotors.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { GroupsModule } from './groups/groups.module';
     AuthModule,
     DatabaseModule,
     GroupsModule,
+    PromotorsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

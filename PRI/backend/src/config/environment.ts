@@ -80,6 +80,10 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   DB_DATABASE: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MASTER_KEY: string;
 }
 
 export function validateEnvironment(

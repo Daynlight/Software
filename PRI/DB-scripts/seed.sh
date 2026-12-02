@@ -49,7 +49,12 @@ INSERT INTO users (id, usos_id, first_name, last_name, student_number, email, ro
   ('10000000-0000-4000-8000-000000000015', 20014, 'Bartosz', 'Michalski', '151214', 'bartosz.michalski@student.amu.edu.pl', 'STUDENT'),
   ('10000000-0000-4000-8000-000000000016', 20016, 'Ola', 'Kaczmarek', '151216', 'ola.kaczmarek@student.amu.edu.pl', 'STUDENT'),
   ('10000000-0000-4000-8000-000000000017', 20017, 'Kacper', 'Mazur', '151217', 'kacper.mazur@student.amu.edu.pl', 'STUDENT'),
-  ('10000000-0000-4000-8000-000000000018', 20018, 'Igor', 'Adamczyk', '151218', 'igor.adamczyk@student.amu.edu.pl', 'STUDENT');
+  ('10000000-0000-4000-8000-000000000018', 20018, 'Igor', 'Adamczyk', '151218', 'igor.adamczyk@student.amu.edu.pl', 'STUDENT'),
+  ('10000000-0000-4000-8000-000000000019', 20019, 'Valory', 'Misu', '151221', 'valory.misu@student.amu.edu.pl', 'PROMOTOR'),
+  ('10000000-0000-4000-8000-000000000020', 30001, 'Jan', 'Promotor', NULL, 'jan.promotor@example.com', 'PROMOTOR'),
+  ('10000000-0000-4000-8000-000000000021', 30002, 'Anna', 'Wiśniewska', NULL, 'anna.wisniewska@example.com', 'PROMOTOR'),
+  ('10000000-0000-4000-8000-000000000022', 30003, 'Piotr', 'Mazur', NULL, 'piotr.mazur@example.com', 'PROMOTOR'),
+  ('10000000-0000-4000-8000-000000000023', 30004, 'Ewa', 'Kaczmarek', NULL, 'ewa.kaczmarek@example.com', 'PROMOTOR');
 
 INSERT INTO groups (id, name, description, leader_id, member_count) VALUES
   ('11111111-1111-4111-8111-111111111111', 'PRI Team Alpha', 'Aplikacja webowa do organizacji grup projektowych i zgłoszeń do promotorów.', '10000000-0000-4000-8000-000000000001', 5),

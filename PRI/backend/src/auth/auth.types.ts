@@ -26,6 +26,7 @@ export interface UsosProfile {
   student_number?: string | null;
   email: string | null;
   student_status?: number | null;
+  staff_status?: number | null;
   has_photo?: boolean;
   photo_urls?: Record<string, string>;
 }

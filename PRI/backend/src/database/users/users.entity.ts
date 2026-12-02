@@ -11,6 +11,7 @@ import { JoinRequest } from '../join_requests/join-requests.entity';
 
 export enum UserRole {
   STUDENT = 'STUDENT',
+  PROMOTOR = 'PROMOTOR',
   OTHER = 'OTHER',
 }
 

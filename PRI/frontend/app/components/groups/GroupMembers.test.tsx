@@ -64,6 +64,18 @@ describe("GroupMembers", () => {
     expect(getMembersMock).toHaveBeenCalledWith("group-1");
   });
 
+  it("handles a member with no role in the API response", async () => {
+    getMembersMock.mockResolvedValue([
+      { ...member, role: null } as unknown as typeof member,
+    ]);
+
+    render(<GroupMembers groupId="group-1" />);
+
+    expect(await screen.findByText("Anna Nowak")).toBeInTheDocument();
+    expect(screen.queryByText("Lider")).not.toBeInTheDocument();
+    expect(screen.queryByText("Promotor")).not.toBeInTheDocument();
+  });
+
   it("shows an empty state", async () => {
     getMembersMock.mockResolvedValue([]);
 

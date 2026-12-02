@@ -57,6 +57,19 @@ describe('DashboardPage', () => {
     expect(router.replace).not.toHaveBeenCalled()
   })
 
+  it('shows the promotor role instead of a student index', async () => {
+    fetchMock.mockResolvedValue(response({ ...user, role: 'PROMOTOR' }))
+
+    render(<DashboardPage />)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Pulpit: Jan Kowalski' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Rola w systemie')).toBeInTheDocument()
+    expect(screen.getByText('promotor')).toBeInTheDocument()
+    expect(screen.queryByText('Numer albumu')).not.toBeInTheDocument()
+  })
+
   it('redirects anonymous visitors to the login page', async () => {
     fetchMock.mockResolvedValue(response(null, false))
 
