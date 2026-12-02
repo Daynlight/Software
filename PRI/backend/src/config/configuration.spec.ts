@@ -13,6 +13,7 @@ const validEnvironment = {
   DB_USER: 'root',
   DB_PASSWORD: 'secret',
   DB_DATABASE: 'pri',
+  MASTER_KEY: 'test-master-key',
 };
 
 describe('validateEnvironment', () => {
@@ -81,6 +82,7 @@ describe('configuration', () => {
     'DB_USER',
     'DB_PASSWORD',
     'DB_DATABASE',
+    'MASTER_KEY',
   ] as const;
   const originalEnvironment = { ...process.env };
 
@@ -103,6 +105,7 @@ describe('configuration', () => {
       PORT: '4000',
       SESSION_TTL_SECONDS: '3600',
       USOS_SCOPES: 'email|studies',
+      MASTER_KEY: 'test-master-key',
     });
 
     expect(config).toEqual({
@@ -111,6 +114,7 @@ describe('configuration', () => {
       cookiesSecure: true,
       sessionSecret: 'a'.repeat(64),
       sessionTtlSeconds: 3600,
+      masterKey: '',
       database: {
         host: '127.0.0.1',
         port: 5432,

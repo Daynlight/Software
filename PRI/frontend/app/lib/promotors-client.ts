@@ -1,4 +1,4 @@
-export type PromotorRequestStatus = "PENDING" | "ACCEPTED" | "REJECTED";
+export type PromotorRequestStatus = "PENDING" | "ACCEPTED_BY_PROMOTOR" | "ACCEPTED" | "REJECTED";
 
 export type PromotorRequest = {
   id: string;

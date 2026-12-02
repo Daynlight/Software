@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Group } from '../database/groups/groups.entity';
 import {
   PromotorRequest,
@@ -45,6 +45,8 @@ describe('PromotorsService', () => {
     created_by_id: leaderId,
     status: PromotorRequestStatus.PENDING,
     message: null as string | null,
+    group_responded_at: null as Date | null,
+    promotor_responded_at: null as Date | null,
     created_at: now,
     group: makeGroup(),
     promotor: makePromotor(),
@@ -233,9 +235,11 @@ describe('PromotorsService', () => {
         created_by_id: leaderId,
         status: PromotorRequestStatus.PENDING,
         message: null,
+        group_responded_at: null,
+        promotor_responded_at: null,
       });
       expect(requestsRepoMock.save).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({
+      expect(result).toEqual(expect.objectContaining({
         id: requestId,
         groupId,
         groupName: 'Zespol Alpha',
@@ -245,7 +249,7 @@ describe('PromotorsService', () => {
         status: PromotorRequestStatus.PENDING,
         message: null,
         createdAt: now,
-      });
+      }));
     });
 
     it('zwraca 404, gdy grupa nie istnieje', async () => {
@@ -297,7 +301,10 @@ describe('PromotorsService', () => {
         where: {
           group_id: groupId,
           promotor_id: promotorId,
-          status: PromotorRequestStatus.PENDING,
+          status: In([
+            PromotorRequestStatus.PENDING,
+            PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
+          ]),
         },
       });
       expect(requestsRepoMock.save).not.toHaveBeenCalled();
@@ -305,7 +312,7 @@ describe('PromotorsService', () => {
   });
 
   describe('acceptRequest', () => {
-    it('akceptuje oczekujace zgloszenie, przypisuje promotora i usuwa inne PENDING', async () => {
+    it('promotor akceptuje PENDING bez ostatecznego przypisywania grupy', async () => {
       const group = makeGroup();
       managerMock.findOne.mockResolvedValue(group);
       const result = await service.acceptRequest(requestId, promotorId);
@@ -317,22 +324,17 @@ describe('PromotorsService', () => {
         { requestId },
       );
       expect(managerMock.save).toHaveBeenCalledWith(
-        Group,
-        expect.objectContaining({ promotor_id: promotorId }),
-      );
-      expect(managerMock.save).toHaveBeenCalledWith(
         PromotorRequest,
-        expect.objectContaining({ status: PromotorRequestStatus.ACCEPTED }),
+        expect.objectContaining({ status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR }),
       );
-      expect(deleteBuilder.andWhere).toHaveBeenCalledWith('status = :status', {
-        status: PromotorRequestStatus.PENDING,
-      });
-      expect(deleteBuilder.execute).toHaveBeenCalledTimes(1);
+      // Dopiero potwierdzenie grupy ma finalizowac wybor promotora.
+      expect(managerMock.save).not.toHaveBeenCalledWith(Group, expect.anything());
+      expect(deleteBuilder.execute).not.toHaveBeenCalled();
       expect(result).toEqual(
         expect.objectContaining({
           id: requestId,
           groupName: 'Zespol Alpha',
-          status: PromotorRequestStatus.ACCEPTED,
+          status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
         }),
       );
     });

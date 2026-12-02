@@ -170,7 +170,11 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
       .post(`/promotors/requests/${requestId}/accept`)
       .set('x-test-user', promotorId)
       .expect(200, { id: requestId, status: PromotorRequestStatus.ACCEPTED });
-    expect(serviceMock.acceptRequest).toHaveBeenCalledWith(requestId, promotorId);
+    expect(serviceMock.acceptRequest).toHaveBeenCalledWith(
+      requestId,
+      promotorId,
+      undefined,
+    );
   });
 
   it('POST /promotors/requests/:id/accept: obcy promotor -> 403', async () => {
