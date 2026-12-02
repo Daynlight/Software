@@ -50,4 +50,29 @@ export class UsersService {
 
     return this.usersRepository.save(user);
   }
+
+  findByRole(role: UserRole): Promise<User[]> {
+    return this.usersRepository.find({
+      where: { role },
+      order: { last_name: 'ASC', first_name: 'ASC' },
+    });
+  }
+
+  async findPromotors(search?: string): Promise<User[]> {
+    const qb = this.usersRepository
+      .createQueryBuilder('user')
+      .where('user.role = :role', { role: UserRole.PROMOTOR })
+      .orderBy('user.last_name', 'ASC')
+      .addOrderBy('user.first_name', 'ASC');
+
+    if (search?.trim()) {
+      const term = `%${search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        '(LOWER(user.first_name) LIKE :term OR LOWER(user.last_name) LIKE :term OR LOWER(COALESCE(user.email, \'\')) LIKE :term)',
+        { term },
+      );
+    }
+
+    return qb.getMany();
+  }
 }

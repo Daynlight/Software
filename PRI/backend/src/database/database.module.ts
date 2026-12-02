@@ -4,6 +4,7 @@ import { AppConfiguration } from '../config/configuration';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { databaseEntities } from './data-source';
 import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSchema';
+import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000000-AddPromotorToUsersRoleEnum';
 import { UserDBModule } from './users/users.module';
 
 @Module({
@@ -21,8 +22,12 @@ import { UserDBModule } from './users/users.module';
           password: database.password,
           database: database.database,
           entities: databaseEntities,
-          migrations: [InitialSchema1732400000000],
+          migrations: [
+            InitialSchema1732400000000,
+            AddPromotorToUsersRoleEnum1733100000000
+          ],
           migrationsRun: true,
+          migrationsTransactionMode: 'each',
           synchronize: false,
         };
       },

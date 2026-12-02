@@ -12,19 +12,14 @@ jest.mock("../../lib/use-my-group", () => ({
   useMyGroup: jest.fn(),
 }));
 
-jest.mock("../../components/groups/JoinRequestInbox", () => ({
+jest.mock("../../components/groups/PromotorApplications", () => ({
   __esModule: true,
-  default: ({
-    groupId,
-    onChanged,
-  }: {
-    groupId: string;
-    onChanged?: () => void;
-  }) => (
-    <button type="button" onClick={onChanged}>
-      inbox:{groupId}
-    </button>
-  ),
+  default: ({ groupId }: { groupId: string }) => <p>applications:{groupId}</p>,
+}));
+
+jest.mock("../../components/groups/PromotorRequestsInbox", () => ({
+  __esModule: true,
+  default: () => <div>promotor-inbox</div>,
 }));
 
 const useSessionUserMock = useSessionUser as jest.MockedFunction<
@@ -82,6 +77,19 @@ describe("JoinRequestsPage", () => {
     render(<JoinRequestsPage />);
 
     expect(screen.getByText("Sprawdzanie sesji…")).toBeInTheDocument();
+  });
+
+  it("shows received requests to a promotor", () => {
+    useSessionUserMock.mockReturnValue({ ...user, role: "PROMOTOR" });
+
+    render(<JoinRequestsPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "Zgłoszenia grup do promotora" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("promotor-inbox")).toBeInTheDocument();
+    expect(useMyGroupMock).toHaveBeenCalledWith(null);
+    expect(screen.queryByText("applications:group-1")).not.toBeInTheDocument();
   });
 
   it("shows loading for idle and loading states", () => {
@@ -154,29 +162,9 @@ describe("JoinRequestsPage", () => {
     );
   });
 
-  it("shows the leader inbox and free slots", () => {
-    const refresh = jest.fn();
-    useMyGroupMock.mockReturnValue(state({ refresh }));
-
+  it("shows promotor applications to the leader", () => {
     render(<JoinRequestsPage />);
 
-    expect(
-      screen.getByRole("heading", { name: /Kto chce dołączyć do „Zespół A”/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Wolne miejsca: 1/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "inbox:group-1" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "inbox:group-1" }));
-    expect(refresh).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows a full group state", () => {
-    useMyGroupMock.mockReturnValue(
-      state({ group: { ...group, isFull: true, freeSlots: 0 } }),
-    );
-
-    render(<JoinRequestsPage />);
-
-    expect(screen.getByText(/Grupa jest pełna/)).toBeInTheDocument();
+    expect(screen.getByText("applications:group-1")).toBeInTheDocument();
   });
 });

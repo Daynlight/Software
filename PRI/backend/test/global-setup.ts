@@ -31,6 +31,6 @@ export default async function globalSetup(): Promise<void> {
   await AppDataSource.initialize();
   await AppDataSource.query('DROP SCHEMA public CASCADE');
   await AppDataSource.query('CREATE SCHEMA public');
-  await AppDataSource.runMigrations();
+  await AppDataSource.runMigrations({ transaction: 'each' });
   await AppDataSource.destroy();
 }

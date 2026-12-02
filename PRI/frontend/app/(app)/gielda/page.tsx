@@ -12,6 +12,7 @@ import {
   searchGroups,
 } from "../../lib/groups-client";
 import { useSessionUser } from "../../lib/use-session-user";
+import { canUseGroups } from "../../lib/roles";
 
 const initialFilters: GroupFilterValues = {
   search: "",
@@ -84,7 +85,7 @@ export default function GroupMarketPage() {
     return <p className="text-muted">Sprawdzanie sesji…</p>;
   }
 
-  const canJoin = user.role !== "OTHER";
+  const canJoin = canUseGroups(user.role);
 
   return (
     <div>
@@ -188,12 +189,13 @@ export default function GroupMarketPage() {
               Zmień filtry albo załóż własną grupę i zaproś osoby, z którymi
               chcesz pracować.
             </p>
-            <Link
+            {canJoin && (<Link
               href="/gielda/nowa"
               className="mt-4 inline-block text-sm font-semibold text-primary underline underline-offset-4"
             >
               Utwórz pierwszą grupę
             </Link>
+            )}
           </div>
         )}
 

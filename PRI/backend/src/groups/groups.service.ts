@@ -34,6 +34,10 @@ import {
   JoinRequestView,
   Paginated,
 } from './groups.types';
+import {
+  PromotorRequest,
+  PromotorRequestStatus,
+} from '../database/promotor-request/promotor-request.entity';
 
 interface AcceptSuccess {
   status: 'ok';
@@ -208,13 +212,32 @@ export class GroupsService {
     user: UsosSessionUser,
     groupId: string,
   ): Promise<GroupMemberView[]> {
-    await this.getGroupOrThrow(groupId);
+    const group = await this.getGroupOrThrow(groupId);
+    const groupPromotorId =
+      (group as unknown as { promotor_id?: string | null }).promotor_id ?? null;
 
     const actor = await this.membersRepository.findOne({
       where: { group_id: groupId, user_id: user.id },
     });
 
-    if (!actor) {
+    const hasAcceptedPromotorRequest =
+      !actor && groupPromotorId !== user.id
+        ? Boolean(
+            await this.dataSource.manager.count(PromotorRequest, {
+              where: {
+                group_id: groupId,
+                promotor_id: user.id,
+                status: PromotorRequestStatus.ACCEPTED,
+              },
+            }),
+          )
+        : false;
+
+    const isAssignedPromotor =
+      Boolean(groupPromotorId && groupPromotorId === user.id) ||
+      hasAcceptedPromotorRequest;
+
+    if (!actor && !isAssignedPromotor) {
       throw new ForbiddenException('Tylko członkowie grupy widzą jej skład');
     }
 
@@ -224,7 +247,7 @@ export class GroupsService {
       order: { role: 'ASC', joined_at: 'ASC' },
     });
 
-    return rows.map((row) => ({
+    const memberViews: GroupMemberView[] = rows.map((row) => ({
       id: row.id,
       role: row.role,
       joinedAt: row.joined_at,
@@ -236,8 +259,53 @@ export class GroupsService {
         email: row.user.email,
       },
     }));
-  }
 
+    let effectivePromotorId = groupPromotorId;
+    if (!effectivePromotorId) {
+      const acceptedReq = await this.dataSource.manager.findOne(
+        PromotorRequest,
+        {
+          where: {
+            group_id: groupId,
+            status: PromotorRequestStatus.ACCEPTED,
+          },
+          order: { created_at: 'DESC' },
+        },
+      );
+      effectivePromotorId = acceptedReq?.promotor_id ?? null;
+    }
+
+    const alreadyListed = effectivePromotorId
+      ? memberViews.some((item) => item.user.id === effectivePromotorId)
+      : true;
+
+    if (effectivePromotorId && !alreadyListed) {
+      const promotorUser = await this.dataSource.manager.findOne(User, {
+        where: { id: effectivePromotorId },
+      });
+
+      if (promotorUser) {
+        const promotorRole =
+          (MemberRole as unknown as Record<string, GroupMemberView['role']>)
+            .PROMOTOR ?? ('PROMOTOR' as GroupMemberView['role']);
+
+        memberViews.push({
+          id: `promotor-${promotorUser.id}`,
+          role: promotorRole,
+          joinedAt: group.updated_at ?? group.created_at,
+          user: {
+            id: promotorUser.id,
+            firstName: promotorUser.first_name,
+            lastName: promotorUser.last_name,
+            studentNumber: promotorUser.student_number,
+            email: promotorUser.email,
+          },
+        });
+      }
+    }
+
+    return memberViews;
+  }
   async search(
     user: UsosSessionUser,
     query: SearchGroupsQueryDto,
@@ -264,7 +332,7 @@ export class GroupsService {
 
     if (query.mine) {
       builder.andWhere(
-        'EXISTS (SELECT 1 FROM group_members membership WHERE membership.group_id = g.id AND membership.user_id = :currentUserId)',
+        `(EXISTS (SELECT 1 FROM group_members membership WHERE membership.group_id = g.id AND membership.user_id = :currentUserId) OR g.promotor_id = :currentUserId)`,
         { currentUserId: user.id },
       );
     }
@@ -327,18 +395,25 @@ export class GroupsService {
     );
 
     return {
-      items: groups.map((group) =>
-        this.toSummary(
+      items: groups.map((group) => {
+        const groupPromotorId =
+          (group as unknown as { promotor_id?: string | null }).promotor_id ??
+          null;
+        const isAssignedPromotor =
+          user.role === UserRole.PROMOTOR && groupPromotorId === user.id;
+        const isMember = memberGroupIds.has(group.id) || isAssignedPromotor;
+
+        return this.toSummary(
           group,
           group.leader,
-          memberGroupIds.has(group.id),
-          memberGroupIds.has(group.id)
+          isMember,
+          isMember
             ? JoinRequestStatus.ACCEPTED
             : pendingGroupIds.has(group.id)
               ? JoinRequestStatus.PENDING
               : null,
-        ),
-      ),
+        );
+      }),
       page: query.page,
       limit: query.limit,
       total,

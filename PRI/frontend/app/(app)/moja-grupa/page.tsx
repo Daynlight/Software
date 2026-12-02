@@ -6,16 +6,30 @@ import GroupEditForm from "../../components/groups/GroupEditForm";
 import GroupMembers from "../../components/groups/GroupMembers";
 import JoinRequestInbox from "../../components/groups/JoinRequestInbox";
 import LeaveGroupButton from "../../components/groups/LeaveGroupButton";
+import PromotorProjects from "../../components/groups/PromotorProjects";
 import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
 
+type SessionUserWithRole = {
+  id: string;
+  role?: string;
+};
+
 export default function MyGroupPage() {
-  const user = useSessionUser();
-  const { status, group, error, refresh } = useMyGroup(user?.id ?? null);
+  const user = useSessionUser() as SessionUserWithRole | null;
+  const isPromotor = user?.role?.toUpperCase() === "PROMOTOR";
+
+  const { status, group, error, refresh } = useMyGroup(
+    isPromotor ? null : (user?.id ?? null),
+  );
   const [editing, setEditing] = useState(false);
 
   if (!user) {
     return <p className="text-muted">Sprawdzanie sesji…</p>;
+  }
+
+  if (isPromotor) {
+    return <PromotorProjects />;
   }
 
   if (status === "loading" || status === "idle") {
@@ -176,14 +190,6 @@ export default function MyGroupPage() {
             <h2 id="requests-title" className="font-serif text-2xl">
               {isLeader ? "Oczekujące prośby" : "Zgłoszenia"}
             </h2>
-            {isLeader && (
-              <Link
-                href="/zgloszenia"
-                className="text-sm font-medium text-primary underline underline-offset-4"
-              >
-                Otwórz pełną listę
-              </Link>
-            )}
           </div>
 
           {isLeader ? (
