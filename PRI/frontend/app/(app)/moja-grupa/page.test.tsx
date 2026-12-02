@@ -59,6 +59,11 @@ jest.mock("../../components/groups/JoinRequestInbox", () => ({
   ),
 }));
 
+jest.mock("../../components/groups/PromotorProjects", () => ({
+  __esModule: true,
+  default: () => <div>promotor-projects</div>,
+}));
+
 const useSessionUserMock = useSessionUser as jest.MockedFunction<
   typeof useSessionUser
 >;
@@ -114,6 +119,16 @@ describe("MyGroupPage", () => {
     render(<MyGroupPage />);
 
     expect(screen.getByText("Sprawdzanie sesji…")).toBeInTheDocument();
+  });
+
+  it("shows the promotor projects view", () => {
+    useSessionUserMock.mockReturnValue({ ...user, role: "PROMOTOR" });
+
+    render(<MyGroupPage />);
+
+    expect(screen.getByText("promotor-projects")).toBeInTheDocument();
+    expect(useMyGroupMock).toHaveBeenCalledWith(null);
+    expect(screen.queryByText("members:group-1")).not.toBeInTheDocument();
   });
 
   it("shows loading for an idle or loading group", () => {
