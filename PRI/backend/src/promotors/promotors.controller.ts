@@ -44,12 +44,6 @@ export class CreatePromotorRequestDto {
   promotorId: string;
 }
 
-export class AcceptPromotorRequestDto {
-  @IsOptional()
-  @IsString()
-  message?: string;
-}
-
 export class RejectPromotorRequestDto {
   @IsOptional()
   @IsString()
@@ -108,7 +102,7 @@ export class PromotorsController {
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
   @ApiNotFoundResponse({ description: 'Grupa lub promotor nie istnieje' })
   @ApiBadRequestResponse({ description: 'Wskazany użytkownik nie jest promotorem' })
-  @ApiConflictResponse({ description: 'Grupa ma już aktywne zgłoszenie do tego promotora' })
+  @ApiConflictResponse({ description: 'Grupa ma już oczekujące zgłoszenie' })
   createRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('groupId', ParseUUIDPipe) groupId: string,
@@ -123,8 +117,8 @@ export class PromotorsController {
 
   @Post('requests/:requestId/accept')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zaakceptuj zgłoszenie grupy przez promotora (krok 2)' })
-  @ApiOkResponse({ description: 'Zgłoszenie zostało zaakceptowane przez promotora' })
+  @ApiOperation({ summary: 'Zaakceptuj zgłoszenie grupy przez promotora' })
+  @ApiOkResponse({ description: 'Zgłoszenie zostało zaakceptowane' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest przypisanym promotorem' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
@@ -132,35 +126,19 @@ export class PromotorsController {
   acceptRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,
-    @Body() dto?: AcceptPromotorRequestDto,
   ): Promise<PromotorRequestView> {
-    return this.promotorsService.acceptRequest(requestId, user.id, dto?.message);
-  }
-
-  @Post('requests/:requestId/confirm')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Potwierdź akceptację promotora przez lidera grupy (krok 3)' })
-  @ApiOkResponse({ description: 'Promotor został przypisany do grupy' })
-  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
-  @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
-  @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu ACCEPTED_BY_PROMOTOR' })
-  confirmRequest(
-    @CurrentUser() user: UsosSessionUser,
-    @Param('requestId', ParseUUIDPipe) requestId: string,
-  ): Promise<PromotorRequestView> {
-    return this.promotorsService.confirmRequest(requestId, user.id);
+    return this.promotorsService.acceptRequest(requestId, user.id);
   }
 
   @Post('requests/:requestId/reject')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Odrzuć zgłoszenie przez promotora lub propozycję przez lidera grupy' })
+  @ApiOperation({ summary: 'Odrzuć zgłoszenie grupy przez promotora' })
   @ApiOkResponse({ description: 'Zgłoszenie zostało odrzucone' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
-  @ApiForbiddenResponse({ description: 'Brak uprawnień do odrzucenia zgłoszenia' })
+  @ApiForbiddenResponse({ description: 'Użytkownik nie jest przypisanym promotorem' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
   @ApiBadRequestResponse({ description: 'Wiadomość z powodem odrzucenia jest wymagana' })
-  @ApiConflictResponse({ description: 'Zgłoszenie nie może zostać odrzucone w obecnym statusie' })
+  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
   rejectRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,
@@ -176,7 +154,7 @@ export class PromotorsController {
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiConflictResponse({ description: 'Można anulować wyłącznie oczekujące zgłoszenie' })
+  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
   cancelRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,

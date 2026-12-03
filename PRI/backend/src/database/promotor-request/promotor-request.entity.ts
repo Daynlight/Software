@@ -13,7 +13,6 @@ import { User } from '../users/users.entity';
 
 export enum PromotorRequestStatus {
   PENDING = 'PENDING',
-  ACCEPTED_BY_PROMOTOR = 'ACCEPTED_BY_PROMOTOR',
   ACCEPTED = 'ACCEPTED',
   REJECTED = 'REJECTED',
 }
@@ -22,14 +21,10 @@ export enum PromotorRequestStatus {
 @Index('IDX_promotor_requests_group_id', ['group_id'])
 @Index('IDX_promotor_requests_promotor_id', ['promotor_id'])
 @Index('IDX_promotor_requests_status', ['status'])
-@Index(
-  'UQ_promotor_requests_group_promotor_active',
-  ['group_id', 'promotor_id'],
-  {
-    unique: true,
-    where: `"status" IN ('PENDING', 'ACCEPTED_BY_PROMOTOR')`,
-  },
-)
+@Index('UQ_promotor_requests_group_promotor_pending', ['group_id', 'promotor_id'], {
+  unique: true,
+  where: `"status" = 'PENDING'`,
+})
 export class PromotorRequest {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -65,12 +60,6 @@ export class PromotorRequest {
 
   @Column({ type: 'text', nullable: true })
   message: string | null;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  promotor_responded_at: Date | null;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  group_responded_at: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;

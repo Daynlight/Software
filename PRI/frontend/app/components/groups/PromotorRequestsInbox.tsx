@@ -23,17 +23,13 @@ async function sendDecisionApi(
       ? `/api/promotors/requests/${requestId}/accept`
       : `/api/promotors/requests/${requestId}/reject`;
 
-  const shouldSendBody = action === "reject" || Boolean(message);
+  const hasBody = action === "reject" || Boolean(message);
 
   const response = await fetch(endpoint, {
     method: "POST",
     credentials: "include",
-    ...(shouldSendBody
-      ? {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
-        }
-      : {}),
+    headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+    body: hasBody ? JSON.stringify({ message }) : undefined,
   });
 
   if (!response.ok) {
@@ -114,7 +110,7 @@ export default function PromotorRequestsInbox() {
       );
       setMessage(
         deciding.action === "accept"
-          ? "Zgłoszenie zostało zaakceptowane przez promotora; oczekuje na potwierdzenie grupy."
+          ? "Zgłoszenie zostało zaakceptowane."
           : "Zgłoszenie zostało odrzucone.",
       );
       setDeciding(null);
@@ -277,9 +273,7 @@ export default function PromotorRequestsInbox() {
                               : "Uzasadnienie odrzucenia (wymagane)"}
                           </label>
                           {deciding.action === "accept" && (
-                            <p className="text-sm">
-                              Po akceptacji zgłoszenie przejdzie do statusu zaakceptowane przez promotora i będzie wymagało potwierdzenia przez grupę.
-                            </p>
+                            <p className="text-sm">Akceptacji nie można cofnąć.</p>
                           )}
                           <textarea
                             id={`note-${request.id}`}
