@@ -8,6 +8,7 @@ import { validateEnvironment } from './config/environment';
 import { DatabaseModule } from './database/database.module';
 import { GroupsModule } from './groups/groups.module';
 import { PromotorsModule } from './promotors/promotors.module';
+import { AcademicYearModule } from './academic_year/academic_year.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { PromotorsModule } from './promotors/promotors.module';
     DatabaseModule,
     GroupsModule,
     PromotorsModule,
+    AcademicYearModule,
   ],
   controllers: [AppController],
   providers: [AppService],

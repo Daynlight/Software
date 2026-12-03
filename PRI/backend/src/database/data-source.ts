@@ -1,11 +1,13 @@
 import { DataSource } from 'typeorm';
+import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000000-AddPromotorToUsersRoleEnum';
+import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSchema';
+import { Refactor1733268600000 } from './migrations/1733268600000-Refactor';
+import { User } from './users/users.entity';
 import { Group } from './groups/groups.entity';
 import { GroupMember } from './groups_members/groups_members.entity';
 import { JoinRequest } from './join_requests/join-requests.entity';
-import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000000-AddPromotorToUsersRoleEnum';
-import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSchema';
 import { PromotorRequest } from './promotor-request/promotor-request.entity';
-import { User } from './users/users.entity';
+import { AcademicYear } from './academic_year/academic_year.entity';
 
 export const databaseEntities = [
   User,
@@ -13,6 +15,7 @@ export const databaseEntities = [
   GroupMember,
   JoinRequest,
   PromotorRequest,
+  AcademicYear
 ];
 
 export const AppDataSource = new DataSource({
@@ -26,6 +29,7 @@ export const AppDataSource = new DataSource({
   migrations: [
     InitialSchema1732400000000,
     AddPromotorToUsersRoleEnum1733100000000,
+    Refactor1733268600000
   ],
   synchronize: false,
 });

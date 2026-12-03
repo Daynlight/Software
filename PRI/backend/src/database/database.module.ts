@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { databaseEntities } from './data-source';
 import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSchema';
 import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000000-AddPromotorToUsersRoleEnum';
+import { Refactor1733268600000 } from './migrations/1733268600000-Refactor';
 import { UserDBModule } from './users/users.module';
 
 @Module({
@@ -24,7 +25,8 @@ import { UserDBModule } from './users/users.module';
           entities: databaseEntities,
           migrations: [
             InitialSchema1732400000000,
-            AddPromotorToUsersRoleEnum1733100000000
+            AddPromotorToUsersRoleEnum1733100000000,
+            Refactor1733268600000
           ],
           migrationsRun: true,
           migrationsTransactionMode: 'each',
