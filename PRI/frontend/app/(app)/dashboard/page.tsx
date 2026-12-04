@@ -5,9 +5,11 @@ import Card from "../../components/Card";
 import UserPhoto from "../../components/UserPhoto";
 import { useSessionUser } from "../../lib/use-session-user";
 import { isPromotor } from "../../lib/roles";
+import { useProfile } from "../../lib/use-profile";
 
 export default function DashboardPage() {
   const user = useSessionUser();
+  const { profile } = useProfile(Boolean(user));
 
   if (!user) {
     return <p className="text-muted">Sprawdzanie sesji…</p>;
@@ -22,6 +24,8 @@ export default function DashboardPage() {
       ? { label: "Rola w systemie", value: "promotor" }
       : { label: "Numer albumu", value: user.studentNumber ?? "—" },
     { label: "E-mail", value: user.email ?? "Brak danych" },
+    ...(profile?.about ? [{ label: "O mnie", value: profile.about }] : []),
+    ...(profile?.skills ? [{ label: "Umiejętności", value: profile.skills }] : []),
   ];
 
   return (

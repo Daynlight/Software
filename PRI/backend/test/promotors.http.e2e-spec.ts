@@ -173,7 +173,6 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
     expect(serviceMock.acceptRequest).toHaveBeenCalledWith(
       requestId,
       promotorId,
-      undefined,
     );
   });
 

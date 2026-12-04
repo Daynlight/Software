@@ -1,5 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ProfileForm from './ProfileForm'
+
+const push = jest.fn()
+
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push }),
+}))
+
+beforeEach(() => {
+  push.mockReset()
+})
 
 const user = {
   firstName: 'Jan',
@@ -52,20 +62,48 @@ describe('ProfileForm', () => {
     )
   })
 
-  it('confirms a local save and resets the confirmation after an edit', () => {
+  it('saves the profile and goes back to the dashboard', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ about: 'Nowy opis', skills: 'React' }),
+    })
+    global.fetch = fetchMock as unknown as typeof fetch
     render(<ProfileForm user={user} />)
 
+    fireEvent.change(screen.getByLabelText('O mnie'), {
+      target: { value: 'Nowy opis' },
+    })
+    fireEvent.change(screen.getByLabelText('Umiejętności'), {
+      target: { value: 'React' },
+    })
     submit()
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Dane nie zostały jeszcze wysłane na serwer (backend w przygotowaniu).',
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/profile',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ about: 'Nowy opis', skills: 'React' }),
+      }),
     )
+  })
+
+  it('reports a failed save and keeps the typed text', async () => {
+    global.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: false }) as unknown as typeof fetch
+    render(<ProfileForm user={user} />)
 
     fireEvent.change(screen.getByLabelText('O mnie'), {
-      target: { value: 'Inny opis' },
+      target: { value: 'Nowy opis' },
     })
+    submit()
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nie udało się zapisać profilu.',
+    )
+    expect(screen.getByLabelText('O mnie')).toHaveValue('Nowy opis')
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('links back to the dashboard', () => {

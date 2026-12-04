@@ -88,7 +88,7 @@ describe('PromotorsController', () => {
     serviceMock.acceptRequest.mockResolvedValue(result);
 
     await expect(controller.acceptRequest(user, requestId)).resolves.toEqual(result);
-    expect(serviceMock.acceptRequest).toHaveBeenCalledWith(requestId, user.id, undefined);
+    expect(serviceMock.acceptRequest).toHaveBeenCalledWith(requestId, user.id);
   });
 
   it('POST /promotors/requests/:requestId/reject przekazuje powod odrzucenia', async () => {

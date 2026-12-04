@@ -35,6 +35,12 @@ export class User {
   @Column({ type: 'varchar', length: 255, nullable: true })
   email: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  about: string | null;
+
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  skills: string | null;
+
   @Column({ type: 'enum', enum: UserRole, default: UserRole.OTHER })
   role: UserRole;
 

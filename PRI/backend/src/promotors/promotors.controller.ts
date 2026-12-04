@@ -28,7 +28,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { UsosSessionUser } from '../auth/auth.types';
 import { SessionGuard } from '../auth/session.guard';
@@ -42,6 +42,13 @@ import { PromotorSummary } from './promotors.types';
 export class CreatePromotorRequestDto {
   @IsUUID()
   promotorId: string;
+}
+
+export class AcceptPromotorRequestDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  message?: string;
 }
 
 export class RejectPromotorRequestDto {
@@ -123,11 +130,12 @@ export class PromotorsController {
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest przypisanym promotorem' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
   @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
-  acceptRequest(
+    acceptRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() dto?: AcceptPromotorRequestDto,
   ): Promise<PromotorRequestView> {
-    return this.promotorsService.acceptRequest(requestId, user.id);
+    return this.promotorsService.acceptRequest(requestId, user.id, dto?.message);
   }
 
   @Post('requests/:requestId/reject')
