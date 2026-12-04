@@ -11,6 +11,7 @@ import {
   GroupSort,
   searchGroups,
 } from "../../lib/groups-client";
+import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
 import { canUseGroups } from "../../lib/roles";
 
@@ -40,6 +41,11 @@ export default function GroupMarketPage() {
   const [error, setError] = useState<string | null>(null);
 
   const userId = user?.id;
+
+  const { group: myGroup } = useMyGroup(
+    user && canUseGroups(user.role) ? user.id : null,
+  );
+  const hasGroup = Boolean(myGroup);
 
   useEffect(() => {
     if (!userId) {
@@ -104,7 +110,7 @@ export default function GroupMarketPage() {
         </div>
 
         <div className="flex flex-col items-start gap-3 lg:items-end">
-          {canJoin && (
+            {canJoin && !hasGroup && (
             <Link
               href="/gielda/nowa"
               className="inline-flex min-h-11 items-center rounded-[2px] bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -112,8 +118,19 @@ export default function GroupMarketPage() {
               Utwórz grupę
             </Link>
           )}
+          {canJoin && hasGroup && (
+            <button
+              type="button"
+              disabled
+              className="inline-flex min-h-11 cursor-not-allowed items-center rounded-[2px] bg-placeholder px-6 py-3 text-sm font-semibold text-foreground"
+            >
+              Utwórz grupę
+            </button>
+          )}
           <p className="max-w-[260px] text-sm leading-5 text-muted lg:text-right">
-            Grupę zakłada student, który zostaje jej liderem.
+            {hasGroup
+              ? "Należysz już do grupy, więc nie możesz utworzyć kolejnej."
+              : "Grupę zakłada student, który zostaje jej liderem."}
           </p>
         </div>
       </header>
@@ -189,7 +206,7 @@ export default function GroupMarketPage() {
               Zmień filtry albo załóż własną grupę i zaproś osoby, z którymi
               chcesz pracować.
             </p>
-            {canJoin && (<Link
+            {canJoin && !hasGroup && (<Link
               href="/gielda/nowa"
               className="mt-4 inline-block text-sm font-semibold text-primary underline underline-offset-4"
             >
@@ -207,6 +224,7 @@ export default function GroupMarketPage() {
                   key={group.id}
                   group={group}
                   canJoin={canJoin}
+                  hasGroup={hasGroup}
                   joinDisabledReason="Tylko studenci mogą wysyłać prośby o dołączenie."
                 />
               ))}
