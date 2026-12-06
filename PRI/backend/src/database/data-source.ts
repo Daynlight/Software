@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000000-AddPromotorToUsersRoleEnum';
 import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSchema';
 import { Refactor1733268600000 } from './migrations/1733268600000-Refactor';
+import { AddUserProfile1733500000000 } from './migrations/1733500000000-AddUserProfile';
 import { User } from './users/users.entity';
 import { Group } from './groups/groups.entity';
 import { GroupMember } from './groups_members/groups_members.entity';
@@ -29,7 +30,8 @@ export const AppDataSource = new DataSource({
   migrations: [
     InitialSchema1732400000000,
     AddPromotorToUsersRoleEnum1733100000000,
-    Refactor1733268600000
+    Refactor1733268600000,
+    AddUserProfile1733500000000
   ],
   synchronize: false,
 });

@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Group } from '../database/groups/groups.entity';
 import {
   PromotorRequest,
@@ -235,8 +235,6 @@ describe('PromotorsService', () => {
         created_by_id: leaderId,
         status: PromotorRequestStatus.PENDING,
         message: null,
-        group_responded_at: null,
-        promotor_responded_at: null,
       });
       expect(requestsRepoMock.save).toHaveBeenCalledTimes(1);
       expect(result).toEqual(expect.objectContaining({
@@ -301,10 +299,7 @@ describe('PromotorsService', () => {
         where: {
           group_id: groupId,
           promotor_id: promotorId,
-          status: In([
-            PromotorRequestStatus.PENDING,
-            PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
-          ]),
+          status: PromotorRequestStatus.PENDING,
         },
       });
       expect(requestsRepoMock.save).not.toHaveBeenCalled();
@@ -312,7 +307,7 @@ describe('PromotorsService', () => {
   });
 
   describe('acceptRequest', () => {
-    it('promotor akceptuje PENDING bez ostatecznego przypisywania grupy', async () => {
+    it('akceptacja promotora od razu przypisuje go do grupy', async () => {
       const group = makeGroup();
       managerMock.findOne.mockResolvedValue(group);
       const result = await service.acceptRequest(requestId, promotorId);
@@ -325,16 +320,18 @@ describe('PromotorsService', () => {
       );
       expect(managerMock.save).toHaveBeenCalledWith(
         PromotorRequest,
-        expect.objectContaining({ status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR }),
+        expect.objectContaining({ status: PromotorRequestStatus.ACCEPTED }),
       );
-      // Dopiero potwierdzenie grupy ma finalizowac wybor promotora.
-      expect(managerMock.save).not.toHaveBeenCalledWith(Group, expect.anything());
-      expect(deleteBuilder.execute).not.toHaveBeenCalled();
+      expect(managerMock.save).toHaveBeenCalledWith(
+        Group,
+        expect.objectContaining({ promotor_id: promotorId }),
+      );
+      expect(deleteBuilder.execute).toHaveBeenCalled();
       expect(result).toEqual(
         expect.objectContaining({
           id: requestId,
           groupName: 'Zespol Alpha',
-          status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
+          status: PromotorRequestStatus.ACCEPTED,
         }),
       );
     });

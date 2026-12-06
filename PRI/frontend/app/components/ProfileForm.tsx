@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import UserPhoto from "./UserPhoto";
 import { useState } from "react";
+import { saveProfile } from "../lib/profile-client";
 
 export type ProfileFormUser = {
   firstName: string;
@@ -18,9 +20,10 @@ const fieldClass =
   "w-full min-h-20 rounded-lg border border-field bg-white px-4 py-3 font-inter text-base leading-[1.4] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 export default function ProfileForm({ user }: { user: ProfileFormUser }) {
+  const router = useRouter();
   const [about, setAbout] = useState(user.about);
   const [skills, setSkills] = useState(user.skills);
-  const [saved, setSaved] = useState(false);
+    const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
 
   const readOnly = [
     { label: "Imię", value: user.firstName },
@@ -29,10 +32,16 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
     { label: "E-mail", value: user.email ?? "Brak danych" },
   ];
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // TODO: send this edit to backend
-    setSaved(true);
+    setStatus("saving");
+
+    try {
+      await saveProfile({ about, skills });
+      router.push("/dashboard");
+    } catch {
+      setStatus("error");
+    }
   }
 
   return (
@@ -62,9 +71,10 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
               name="about"
               rows={3}
               value={about}
+              maxLength={1000}
               onChange={(e) => {
                 setAbout(e.target.value);
-                setSaved(false);
+                setStatus("idle");
               }}
               className={fieldClass}
             />
@@ -79,10 +89,11 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
               name="skills"
               rows={3}
               value={skills}
+              maxLength={300}
               aria-describedby="skills-hint"
               onChange={(e) => {
                 setSkills(e.target.value);
-                setSaved(false);
+                setStatus("idle");
               }}
               className={fieldClass}
             />
@@ -94,9 +105,9 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-4">
-        {saved && (
-          <p role="status" className="mr-auto text-sm">
-            Dane nie zostały jeszcze wysłane na serwer (backend w przygotowaniu).
+        {status === "error" && (
+          <p role="alert" className="mr-auto text-sm text-danger">
+            Nie udało się zapisać profilu. Spróbuj ponownie.
           </p>
         )}
         <Link href="/dashboard" className="text-[15px] underline">
@@ -104,9 +115,10 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
         </Link>
         <button
           type="submit"
+          disabled={status === "saving"}
           className="rounded-[2px] bg-primary px-6 py-[13px] text-[15px] font-semibold leading-5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          Zapisz profil
+          {status === "saving" ? "Zapisywanie…" : "Zapisz profil"}
         </button>
       </div>
     </form>

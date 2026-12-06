@@ -9,6 +9,7 @@ import { DatabaseModule } from './database/database.module';
 import { GroupsModule } from './groups/groups.module';
 import { PromotorsModule } from './promotors/promotors.module';
 import { AcademicYearModule } from './academic_year/academic_year.module';
+import { ProfileModule } from './profile/profile.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { AcademicYearModule } from './academic_year/academic_year.module';
     GroupsModule,
     PromotorsModule,
     AcademicYearModule,
+    ProfileModule,
   ],
   controllers: [AppController],
   providers: [AppService],

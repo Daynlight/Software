@@ -186,6 +186,7 @@ export class PromotorsService {
   async acceptRequest(
     requestId: string,
     actorUserId: string,
+    message?: string,
   ): Promise<PromotorRequestView> {
     const { req, promotor, group } = await this.dataSource.transaction(
       async (manager) => {
@@ -227,6 +228,7 @@ export class PromotorsService {
         }
 
         lockedReq.status = PromotorRequestStatus.ACCEPTED;
+        lockedReq.message = message?.trim() || null;
         const updatedReq = await manager.save(PromotorRequest, lockedReq);
 
         await manager
