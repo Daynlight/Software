@@ -12,6 +12,7 @@ import { AcademicYearModule } from './academic_year/academic_year.module';
 import { ProfileModule } from './profile/profile.module';
 import { AdminsModule } from './admin/admin.module';
 import { AdminAuthModule } from './admin/auth/auth.module';
+import { AdminRequestsModule } from './admin_requests/admin_requests.module';
 
 @Module({
   imports: [
@@ -29,7 +30,8 @@ import { AdminAuthModule } from './admin/auth/auth.module';
     AcademicYearModule,
     ProfileModule,
     AdminsModule,
-    AdminAuthModule
+    AdminAuthModule,
+    AdminRequestsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
