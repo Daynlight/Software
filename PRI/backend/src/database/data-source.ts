@@ -3,12 +3,14 @@ import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000
 import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSchema';
 import { Refactor1733268600000 } from './migrations/1733268600000-Refactor';
 import { AddUserProfile1733500000000 } from './migrations/1733500000000-AddUserProfile';
+import { CreateAdmins1796603400000 } from './migrations/1796603400000-CreateAdmins';
 import { User } from './users/users.entity';
 import { Group } from './groups/groups.entity';
 import { GroupMember } from './groups_members/groups_members.entity';
 import { JoinRequest } from './join_requests/join-requests.entity';
 import { PromotorRequest } from './promotor-request/promotor-request.entity';
 import { AcademicYear } from './academic_year/academic_year.entity';
+import { Admin } from './admin/admin.entity';
 
 export const databaseEntities = [
   User,
@@ -16,7 +18,8 @@ export const databaseEntities = [
   GroupMember,
   JoinRequest,
   PromotorRequest,
-  AcademicYear
+  AcademicYear,
+  Admin
 ];
 
 export const AppDataSource = new DataSource({
@@ -31,7 +34,8 @@ export const AppDataSource = new DataSource({
     InitialSchema1732400000000,
     AddPromotorToUsersRoleEnum1733100000000,
     Refactor1733268600000,
-    AddUserProfile1733500000000
+    AddUserProfile1733500000000,
+    CreateAdmins1796603400000
   ],
   synchronize: false,
 });

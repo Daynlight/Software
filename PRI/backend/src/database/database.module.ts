@@ -7,6 +7,7 @@ import { InitialSchema1732400000000 } from './migrations/1732400000000-InitialSc
 import { AddPromotorToUsersRoleEnum1733100000000 } from './migrations/1733100000000-AddPromotorToUsersRoleEnum';
 import { Refactor1733268600000 } from './migrations/1733268600000-Refactor';
 import { AddUserProfile1733500000000 } from './migrations/1733500000000-AddUserProfile';
+import { CreateAdmins1796603400000 } from './migrations/1796603400000-CreateAdmins';
 import { UserDBModule } from './users/users.module';
 
 @Module({
@@ -28,7 +29,8 @@ import { UserDBModule } from './users/users.module';
             InitialSchema1732400000000,
             AddPromotorToUsersRoleEnum1733100000000,
             Refactor1733268600000,
-            AddUserProfile1733500000000
+            AddUserProfile1733500000000,
+            CreateAdmins1796603400000
           ],
           migrationsRun: true,
           migrationsTransactionMode: 'each',
