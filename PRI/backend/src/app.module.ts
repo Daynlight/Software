@@ -11,7 +11,7 @@ import { PromotorsModule } from './promotors/promotors.module';
 import { AcademicYearModule } from './academic_year/academic_year.module';
 import { ProfileModule } from './profile/profile.module';
 import { AdminsModule } from './admin/admin.module';
-import { AdminAuthModule } from './admin/auth.module';
+import { AdminAuthModule } from './admin/auth/auth.module';
 
 @Module({
   imports: [
