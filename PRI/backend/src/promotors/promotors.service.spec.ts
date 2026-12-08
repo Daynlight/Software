@@ -474,4 +474,94 @@ describe('PromotorsService', () => {
       expect(requestsRepoMock.remove).not.toHaveBeenCalled();
     });
   });
+  describe('optional relation fallbacks', () => {
+    it('maps requests without a group or promotor', async () => {
+      requestsRepoMock.find.mockResolvedValue([
+        makeRequest({ group: null, promotor: null, message: null }),
+      ]);
+
+      const [view] = await service.listGroupRequests(groupId);
+
+      expect(view.groupName).toBe('');
+      expect(view.promotorName).toBe('');
+      expect(view.promotorEmail).toBeNull();
+      expect(view.message).toBeNull();
+    });
+
+    it('supports leader_id and leaderId fallbacks when creating a request', async () => {
+      groupsRepoMock.findOne.mockResolvedValueOnce({
+        ...makeGroup(),
+        name: undefined,
+        leader: undefined,
+        leader_id: leaderId,
+      });
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).resolves.toMatchObject({ groupName: '' });
+
+      groupsRepoMock.findOne.mockResolvedValueOnce({
+        ...makeGroup(),
+        leader: undefined,
+        leader_id: undefined,
+        leaderId,
+      });
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).resolves.toMatchObject({ groupName: 'Zespol Alpha' });
+    });
+
+    it('handles missing groups and promotors when accepting', async () => {
+      managerMock.findOne.mockResolvedValue(null);
+      usersMock.findById.mockResolvedValue(null);
+
+      const result = await service.acceptRequest(requestId, promotorId);
+
+      expect(result.groupName).toBe('');
+      expect(result.promotorName).toBe('');
+      expect(result.promotorEmail).toBeNull();
+    });
+
+    it('handles missing groups and promotors when rejecting', async () => {
+      managerMock.findOne.mockResolvedValue(null);
+      usersMock.findById.mockResolvedValue(null);
+
+      const result = await service.rejectRequest(
+        requestId,
+        promotorId,
+        'Powód',
+      );
+
+      expect(result.groupName).toBe('');
+      expect(result.promotorName).toBe('');
+    });
+
+    it('supports group leader fallbacks while cancelling', async () => {
+      requestsRepoMock.findOne.mockResolvedValueOnce(
+        makeRequest({ group: { leader: undefined, leader_id: leaderId } }),
+      );
+      await expect(service.cancelRequest(requestId, leaderId)).resolves.toEqual(
+        {
+          cancelled: true,
+          id: requestId,
+        },
+      );
+
+      requestsRepoMock.findOne.mockResolvedValueOnce(
+        makeRequest({ group: { leader: undefined, leaderId } }),
+      );
+      await expect(service.cancelRequest(requestId, leaderId)).resolves.toEqual(
+        {
+          cancelled: true,
+          id: requestId,
+        },
+      );
+
+      requestsRepoMock.findOne.mockResolvedValueOnce(
+        makeRequest({ group: null }),
+      );
+      await expect(service.cancelRequest(requestId, leaderId)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+  });
 });

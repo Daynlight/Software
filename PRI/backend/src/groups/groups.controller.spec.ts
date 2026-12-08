@@ -45,6 +45,7 @@ function createController() {
     reject: jest.fn().mockResolvedValue({ request: {} }),
     update: jest.fn().mockResolvedValue({ id: 'group-1' }),
     leave: jest.fn().mockResolvedValue(undefined),
+    updateCap: jest.fn().mockResolvedValue({ id: 'group-1' }),
   };
 
   return {
@@ -116,6 +117,16 @@ describe('GroupsController', () => {
       name: 'Nowa nazwa',
     });
     expect(service.leave).toHaveBeenCalledWith(user, 'group-1');
+  });
+
+  it('delegates updating the group cap', async () => {
+    const { controller, service } = createController();
+
+    await controller.updateCap(user, 'group-1', { maxMembers: 5 });
+
+    expect(service.updateCap).toHaveBeenCalledWith(user, 'group-1', {
+      maxMembers: 5,
+    });
   });
 
   it('delegates rejecting a request', async () => {

@@ -53,6 +53,15 @@ describe('Profile', () => {
     );
   });
 
+  it('clears a blank about field', async () => {
+    await expect(controller.update(session, { about: '   ' })).resolves.toEqual(
+      {
+        about: '',
+        skills: '',
+      },
+    );
+  });
+
   it('fails for a user that does not exist', async () => {
     repo.findOne.mockResolvedValue(null);
 

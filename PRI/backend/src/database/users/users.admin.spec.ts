@@ -108,7 +108,10 @@ describe('UsersService admin role management', () => {
     const first = await addUser(1, UserRole.STUDENT);
     const second = await addUser(2, UserRole.OTHER, null);
 
-    const granted = await service.setPromotorForMany([first.id, second.id], true);
+    const granted = await service.setPromotorForMany(
+      [first.id, second.id],
+      true,
+    );
     expect(granted.map((user) => user.role)).toEqual([
       UserRole.PROMOTOR,
       UserRole.PROMOTOR,
@@ -119,6 +122,52 @@ describe('UsersService admin role management', () => {
       false,
     );
     expect(revoked.map((user) => user.role)).toEqual([
+      UserRole.STUDENT,
+      UserRole.OTHER,
+    ]);
+  });
+
+  it('lists users by role and searches promotors', async () => {
+    await addUser(1, UserRole.PROMOTOR);
+    await addUser(2, UserRole.STUDENT);
+
+    await expect(service.findByRole(UserRole.PROMOTOR)).resolves.toHaveLength(
+      1,
+    );
+    await expect(service.findPromotors()).resolves.toHaveLength(1);
+    await expect(service.findPromotors('jan1')).resolves.toHaveLength(1);
+    await expect(service.findPromotors('missing')).resolves.toHaveLength(0);
+  });
+
+  it('returns empty pages and restores legacy promotors without previous roles', async () => {
+    const empty = await service.searchForAdmin({ search: 'missing' });
+    expect(empty.totalPages).toBe(0);
+
+    const legacyStudent = await addUser(3, UserRole.PROMOTOR, 'S3');
+    const legacyOther = await addUser(4, UserRole.PROMOTOR, null);
+
+    await expect(
+      service.setPromotor(legacyStudent.id, false),
+    ).resolves.toMatchObject({
+      role: UserRole.STUDENT,
+    });
+    await expect(
+      service.setPromotor(legacyOther.id, false),
+    ).resolves.toMatchObject({
+      role: UserRole.OTHER,
+    });
+  });
+
+  it('restores legacy bulk promotors without previous roles', async () => {
+    const student = await addUser(5, UserRole.PROMOTOR, 'S5');
+    const other = await addUser(6, UserRole.PROMOTOR, null);
+
+    const result = await service.setPromotorForMany(
+      [student.id, other.id],
+      false,
+    );
+
+    expect(result.map((user) => user.role)).toEqual([
       UserRole.STUDENT,
       UserRole.OTHER,
     ]);
