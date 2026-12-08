@@ -61,6 +61,10 @@ interface GroupLimits {
   academicYear: AcademicYear;
 }
 
+export interface UpdateGroupCapInput {
+  maxMembers?: number | null;
+}
+
 @Injectable()
 export class GroupsService {
   constructor(
@@ -84,11 +88,30 @@ export class GroupsService {
       throw new NotFoundException('Brak aktywnego roku akademickiego');
     }
 
+    if (activeYear.max_users_in_group < activeYear.min_users_in_group) {
+      throw new BadRequestException(
+        `Nieprawidłowa konfiguracja roku akademickiego ${activeYear.year}: maksymalny limit (${activeYear.max_users_in_group}) jest mniejszy od minimalnego (${activeYear.min_users_in_group})`,
+      );
+    }
+
     return {
       minUsers: activeYear.min_users_in_group,
       maxUsers: activeYear.max_users_in_group,
       academicYear: activeYear,
     };
+  }
+
+  private getGroupCapValue(group: Pick<Group, 'max_members'>): number | null {
+    return group.max_members ?? null;
+  }
+
+  /** Efektywny limit = własny limit grupy (jeśli jest) ograniczony przez rok akademicki. */
+  private getEffectiveMaxMembers(
+    group: Pick<Group, 'max_members'>,
+    limits: GroupLimits,
+  ): number {
+    const rawCap = this.getGroupCapValue(group) ?? limits.maxUsers;
+    return Math.min(rawCap, limits.maxUsers);
   }
 
   private assertGroupFormationOpen(limits: GroupLimits, now = new Date()): void {
@@ -111,21 +134,75 @@ export class GroupsService {
     }
   }
 
+  /**
+   * Waliduje własny limit grupy względem roku akademickiego i składu grupy.
+   * null = brak własnego limitu (obowiązuje maksimum roku akademickiego).
+   */
+  private assertValidGroupCap(
+    nextMaxMembers: number | null,
+    currentMemberCount: number,
+    limits: GroupLimits,
+  ): number | null {
+    if (nextMaxMembers === null) {
+      if (currentMemberCount > limits.maxUsers) {
+        throw new BadRequestException(
+          `Grupa ma obecnie ${currentMemberCount} członków, co przekracza maksymalny limit roku akademickiego (${limits.maxUsers})`,
+        );
+      }
+      return null;
+    }
+
+    if (!Number.isInteger(nextMaxMembers)) {
+      throw new BadRequestException(
+        'Maksymalna liczba członków grupy musi być liczbą całkowitą',
+      );
+    }
+
+    if (nextMaxMembers < 1) {
+      throw new BadRequestException(
+        'Maksymalna liczba członków grupy musi wynosić co najmniej 1',
+      );
+    }
+
+    if (nextMaxMembers < limits.minUsers) {
+      throw new BadRequestException(
+        `Limit grupy (${nextMaxMembers}) nie może być mniejszy niż minimum roku akademickiego (${limits.minUsers})`,
+      );
+    }
+
+    if (nextMaxMembers > limits.maxUsers) {
+      throw new BadRequestException(
+        `Limit grupy (${nextMaxMembers}) nie może przekraczać limitu roku akademickiego (${limits.maxUsers})`,
+      );
+    }
+
+    if (nextMaxMembers < currentMemberCount) {
+      throw new BadRequestException(
+        `Limit grupy (${nextMaxMembers}) nie może być mniejszy niż aktualna liczba członków (${currentMemberCount})`,
+      );
+    }
+
+    return nextMaxMembers;
+  }
+
   private buildRequestWarnings(
     memberCountAfterChange: number,
     limits: GroupLimits,
+    effectiveMaxMembers = limits.maxUsers,
   ): GroupWarning[] {
-    const warnings: GroupWarning[] = [...groupSizeWarnings(memberCountAfterChange)];
+    const warnings: GroupWarning[] = [
+      ...groupSizeWarnings(memberCountAfterChange),
+    ];
 
     if (memberCountAfterChange < limits.minUsers) {
       warnings.push({
         code: GroupWarningCode.GROUP_IS_LARGE,
         message: `Grupa ma obecnie ${memberCountAfterChange} z wymaganych minimalnie ${limits.minUsers} członków w roku ${limits.academicYear.year}.`,
       });
-    } else if (memberCountAfterChange >= limits.maxUsers) {
+    } else if (memberCountAfterChange >= effectiveMaxMembers) {
       warnings.push({
         code: GroupWarningCode.GROUP_IS_FULL,
-        message: `Grupa osiągnęła maksymalny limit ${limits.maxUsers} członków dla roku ${limits.academicYear.year}.`,
+        message: `Grupa osiągnęła limit ${effectiveMaxMembers} członków (limit roku akademickiego: ${limits.maxUsers}).`,
       });
     }
 
@@ -161,6 +238,7 @@ export class GroupsService {
           description: dto.description,
           leader_id: user.id,
           member_count: 1,
+          max_members: null,
         });
         await manager.save(group);
 
@@ -208,32 +286,83 @@ export class GroupsService {
     await this.assertLeader(groupId, user.id);
     const limits = await this.getGroupLimits();
 
-    if (dto.name === undefined && dto.description === undefined) {
-      throw new BadRequestException('Podaj nazwę lub opis grupy');
+    if (
+      dto.name === undefined &&
+      dto.description === undefined &&
+      dto.maxMembers === undefined
+    ) {
+      throw new BadRequestException(
+        'Podaj nazwę, opis lub limit liczebności grupy',
+      );
     }
 
-    const group = await this.groupsRepository.findOne({
-      where: { id: groupId },
-      relations: { leader: true },
-    });
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const group = await manager
+          .getRepository(Group)
+          .createQueryBuilder('g')
+          .setLock('pessimistic_write')
+          .where('g.id = :groupId', { groupId })
+          .getOne();
 
-    if (dto.name !== undefined) {
-      group.name = dto.name.trim();
+        if (!group) {
+          throw new NotFoundException('Grupa nie istnieje');
+        }
+
+        if (dto.name !== undefined) {
+          group.name = dto.name.trim();
+        }
+
+        if (dto.description !== undefined) {
+          group.description = dto.description.trim();
+        }
+
+        if (dto.maxMembers !== undefined) {
+          // Walidacja po zablokowaniu wiersza, więc member_count jest aktualny.
+          group.max_members = this.assertValidGroupCap(
+            dto.maxMembers,
+            group.member_count,
+            limits,
+          );
+        }
+
+        await manager.save(group);
+
+        const leader = await manager.findOne(User, {
+          where: { id: group.leader_id },
+        });
+
+        return this.toSummary(
+          group,
+          leader ?? {
+            id: user.id,
+            first_name: user.firstName,
+            last_name: user.lastName,
+          },
+          true,
+          JoinRequestStatus.ACCEPTED,
+          limits,
+        );
+      });
+    } catch (error) {
+      this.rethrowCheckViolation(
+        error,
+        `Nieprawidłowy limit grupy względem składu grupy lub ograniczeń roku akademickiego (${limits.minUsers}–${limits.maxUsers})`,
+      );
+      throw error;
+    }
+  }
+
+  async updateCap(
+    user: UsosSessionUser,
+    groupId: string,
+    dto: UpdateGroupCapInput,
+  ): Promise<GroupSummary> {
+    if (dto.maxMembers === undefined) {
+      throw new BadRequestException('Podaj nowy limit liczebności grupy');
     }
 
-    if (dto.description !== undefined) {
-      group.description = dto.description.trim();
-    }
-
-    await this.groupsRepository.save(group);
-
-    return this.toSummary(
-      group,
-      group.leader,
-      true,
-      JoinRequestStatus.ACCEPTED,
-      limits,
-    );
+    return this.update(user, groupId, { maxMembers: dto.maxMembers });
   }
 
   async leave(user: UsosSessionUser, groupId: string): Promise<void> {
@@ -306,8 +435,7 @@ export class GroupsService {
     groupId: string,
   ): Promise<GroupMemberView[]> {
     const group = await this.getGroupOrThrow(groupId);
-    const groupPromotorId =
-      (group as unknown as { promotor_id?: string | null }).promotor_id ?? null;
+    const groupPromotorId = group.promotor_id ?? null;
 
     const actor = await this.membersRepository.findOne({
       where: { group_id: groupId, user_id: user.id },
@@ -432,18 +560,20 @@ export class GroupsService {
       );
     }
 
+    const effectiveCapSql = `LEAST(COALESCE(g.max_members, CAST(:academicMax AS int)), CAST(:academicMax AS int))`;
+
     if (query.hasFreeSlots !== undefined) {
       builder.andWhere(
         query.hasFreeSlots
-          ? 'g.member_count < :maxUsers'
-          : 'g.member_count >= :maxUsers',
-        { maxUsers: limits.maxUsers },
+          ? `g.member_count < ${effectiveCapSql}`
+          : `g.member_count >= ${effectiveCapSql}`,
+        { academicMax: limits.maxUsers },
       );
     }
 
     if (query.minFreeSlots !== undefined) {
-      builder.andWhere(':maxUsers - g.member_count >= :minFreeSlots', {
-        maxUsers: limits.maxUsers,
+      builder.andWhere(`${effectiveCapSql} - g.member_count >= :minFreeSlots`, {
+        academicMax: limits.maxUsers,
         minFreeSlots: query.minFreeSlots,
       });
     }
@@ -491,11 +621,8 @@ export class GroupsService {
 
     return {
       items: groups.map((group) => {
-        const groupPromotorId =
-          (group as unknown as { promotor_id?: string | null }).promotor_id ??
-          null;
         const isAssignedPromotor =
-          user.role === UserRole.PROMOTOR && groupPromotorId === user.id;
+          user.role === UserRole.PROMOTOR && group.promotor_id === user.id;
         const isMember = memberGroupIds.has(group.id) || isAssignedPromotor;
 
         return this.toSummary(
@@ -525,10 +652,11 @@ export class GroupsService {
     const limits = await this.getGroupLimits();
     this.assertGroupFormationOpen(limits);
     const group = await this.getGroupOrThrow(groupId);
+    const effectiveMaxMembers = this.getEffectiveMaxMembers(group, limits);
 
-    if (group.member_count >= limits.maxUsers) {
+    if (group.member_count >= effectiveMaxMembers) {
       throw new ConflictException(
-        `Grupa osiągnęła maksymalną liczbę użytkowników (${limits.maxUsers}) w roku ${limits.academicYear.year}`,
+        `Grupa osiągnęła maksymalną liczbę użytkowników (${effectiveMaxMembers})`,
       );
     }
 
@@ -569,7 +697,11 @@ export class GroupsService {
           student_number: user.studentNumber,
           email: user.email,
         }),
-        warnings: this.buildRequestWarnings(group.member_count, limits),
+        warnings: this.buildRequestWarnings(
+          group.member_count,
+          limits,
+          effectiveMaxMembers,
+        ),
       };
     } catch (error) {
       this.rethrowUnique(
@@ -623,6 +755,8 @@ export class GroupsService {
     this.assertGroupFormationOpen(limits);
 
     let outcome: AcceptOutcome;
+    let effectiveMaxMembers = limits.maxUsers;
+
     try {
       outcome = await this.dataSource.transaction<AcceptOutcome>(
         async (manager) => {
@@ -636,6 +770,8 @@ export class GroupsService {
           if (!group) {
             throw new NotFoundException('Grupa nie istnieje');
           }
+
+          effectiveMaxMembers = this.getEffectiveMaxMembers(group, limits);
 
           const request = await manager
             .getRepository(JoinRequest)
@@ -665,7 +801,7 @@ export class GroupsService {
             return { status: 'conflict', reason: 'USER_IN_GROUP' };
           }
 
-          if (group.member_count >= limits.maxUsers) {
+          if (group.member_count >= effectiveMaxMembers) {
             return { status: 'conflict', reason: 'GROUP_FULL' };
           }
 
@@ -703,6 +839,10 @@ export class GroupsService {
             where: { id: request.user_id },
           });
 
+          if (!target) {
+            throw new NotFoundException('Użytkownik nie istnieje');
+          }
+
           return {
             status: 'ok',
             request,
@@ -715,7 +855,7 @@ export class GroupsService {
       this.rethrowUnique(error, 'Użytkownik należy już do innej grupy');
       this.rethrowCheckViolation(
         error,
-        `Liczba członków grupy przekracza limit (${limits.maxUsers}) dla roku ${limits.academicYear.year}`,
+        `Liczba członków grupy przekracza limit (${effectiveMaxMembers})`,
       );
       throw error;
     }
@@ -723,14 +863,18 @@ export class GroupsService {
     if (outcome.status === 'conflict') {
       throw new ConflictException(
         outcome.reason === 'GROUP_FULL'
-          ? `Grupa osiągnęła maksymalną liczbę użytkowników (${limits.maxUsers}) w roku ${limits.academicYear.year}`
+          ? `Grupa osiągnęła maksymalną liczbę użytkowników (${effectiveMaxMembers})`
           : 'Użytkownik należy już do innej grupy',
       );
     }
 
     return {
       request: this.toRequestView(outcome.request, outcome.target),
-      warnings: this.buildRequestWarnings(outcome.memberCount, limits),
+      warnings: this.buildRequestWarnings(
+        outcome.memberCount,
+        limits,
+        effectiveMaxMembers,
+      ),
     };
   }
 
@@ -765,6 +909,10 @@ export class GroupsService {
       const target = await manager.findOne(User, {
         where: { id: saved.user_id },
       });
+
+      if (!target) {
+        throw new NotFoundException('Użytkownik nie istnieje');
+      }
 
       return { request: saved, target };
     });
@@ -817,7 +965,9 @@ export class GroupsService {
     myRequestStatus: JoinRequestStatus | null,
     limits: GroupLimits,
   ): GroupSummary {
-    const freeSlots = Math.max(0, limits.maxUsers - group.member_count);
+    const groupCap = this.getGroupCapValue(group);
+    const effectiveMax = this.getEffectiveMaxMembers(group, limits);
+    const freeSlots = Math.max(0, effectiveMax - group.member_count);
 
     return {
       id: group.id,
@@ -829,15 +979,19 @@ export class GroupsService {
         lastName: leader.last_name,
       },
       memberCount: group.member_count,
-      maxMembers: limits.maxUsers,
+      maxMembers: effectiveMax,
+      groupMaxMembers: groupCap,
+      minMembers: limits.minUsers,
+      academicMinMembers: limits.minUsers,
+      academicMaxMembers: limits.maxUsers,
       recommendedMembers: RECOMMENDED_MEMBERS,
       freeSlots,
-      isFull: group.member_count >= limits.maxUsers,
+      isFull: group.member_count >= effectiveMax,
       isLarge: group.member_count >= RECOMMENDED_MEMBERS,
       createdAt: group.created_at,
       isMember,
       myRequestStatus,
-    };
+    } as GroupSummary;
   }
 
   private toRequestView(

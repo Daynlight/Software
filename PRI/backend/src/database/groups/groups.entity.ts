@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -13,6 +14,9 @@ import { JoinRequest } from '../join_requests/join-requests.entity';
 import { User } from '../users/users.entity';
 
 @Entity('groups')
+@Check('"member_count" >= 1')
+@Check('"promotor_id" IS NULL OR "promotor_id" <> "leader_id"')
+@Check('"max_members" IS NULL OR ("max_members" >= 1 AND "max_members" >= "member_count")')
 export class Group {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -28,9 +32,12 @@ export class Group {
 
   @Column({ type: 'uuid', nullable: true })
   promotor_id: string | null;
-  
+
   @Column({ type: 'smallint', default: 1 })
   member_count: number;
+
+  @Column({ type: 'smallint', nullable: true })
+  max_members: number | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;

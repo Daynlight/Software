@@ -10,6 +10,7 @@ import { AddUserProfile1733500000000 } from './migrations/1733500000000-AddUserP
 import { CreateAdmins1796603400000 } from './migrations/1796603400000-CreateAdmins';
 import { CreateAdminRequests1796603400001 } from './migrations/1796603400001-CreateAdminRequests';
 import { UpdateGroupsMemberCountCheckConstraint1765209600000 } from './migrations/1765209600000-UpdateGroupsMemberCountCheckConstraint';
+import { UpdateGroupConstraints1765220600000 } from './migrations/1765220600000-UpdateGroupConstraints';
 import { UserDBModule } from './users/users.module';
 
 @Module({
@@ -34,7 +35,8 @@ import { UserDBModule } from './users/users.module';
             AddUserProfile1733500000000,
             CreateAdmins1796603400000,
             CreateAdminRequests1796603400001,
-            UpdateGroupsMemberCountCheckConstraint1765209600000
+            UpdateGroupsMemberCountCheckConstraint1765209600000,
+            UpdateGroupConstraints1765220600000
           ],
           migrationsRun: true,
           migrationsTransactionMode: 'each',
