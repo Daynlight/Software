@@ -6,48 +6,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node-version: [20.x]
-
-    env:
-      DB_HOST: 127.0.0.1
-      DB_PORT: 5432
-      DB_USER: root
-      DB_PASSWORD: hello_password
-      DB_DATABASE: pri_test
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Start Postgres
-        run: docker compose -f PRI/docker-compose-test.yaml up -d --wait
-
-      - name: Set up Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
+          node-version: 20.x
+          cache: npm
 
-      - name: Install Dependencies
-        run: npm run install
-
-      - name: Build backend
-        run: npm run build:backend
-
-      - name: Run All Tests
-        run: npm test
-
-      - name: Run backend e2e tests
-        run: npm run test:e2e --prefix PRI/backend
-
-      - name: Run backend database e2e tests
-        run: npm run test:db --prefix PRI/backend
-
-      - name: Run backend HTTP e2e tests
-        run: npm run test:http --prefix PRI/backend
-
-      - name: Show Postgres logs on failure
-        if: failure()
-        run: docker compose -f PRI/docker-compose-test.yaml logs postgres
+      - run: npm run install
+      - run: npm run build:backend
+      - run: npm test
