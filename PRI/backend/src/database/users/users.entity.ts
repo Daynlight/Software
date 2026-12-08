@@ -44,6 +44,9 @@ export class User {
   @Column({ type: 'enum', enum: UserRole, default: UserRole.OTHER })
   role: UserRole;
 
+  @Column({ type: 'enum', enum: UserRole, nullable: true })
+  previous_role: UserRole | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
 
