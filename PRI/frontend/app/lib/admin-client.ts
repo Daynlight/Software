@@ -21,7 +21,7 @@ export function logoutAdmin(): void {
   sessionStorage.removeItem(TOKEN_KEY);
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   method = "GET",
   body?: unknown,

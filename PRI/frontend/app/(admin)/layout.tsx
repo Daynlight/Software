@@ -15,6 +15,7 @@ const links = [
     { href: "/admin/uzytkownicy", label: "Użytkownicy" },
   { href: "/admin/administratorzy", label: "Administratorzy" },
   { href: "/admin/haslo", label: "Zmiana hasła" },
+    { href: "/admin/rok-akademicki", label: "Rok akademicki" },
 ];
 
 export default function AdminLayout({
