@@ -29,9 +29,9 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { UsosSessionUser } from '../auth/auth.types';
-import { SessionGuard } from '../auth/session.guard';
+import { CurrentUser } from '../auth/usos/current-user.decorator';
+import { UsosSessionUser } from '../auth/usos/auth.types';
+import { SessionGuard } from '../auth/usos/session.guard';
 import { PromotorRequestStatus } from '../database/promotor-request/promotor-request.entity';
 import {
   PromotorRequestView,

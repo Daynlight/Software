@@ -1,21 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { AcademicYear } from '../database/academic_year/academic_year.entity';
-import {
-  AcademicYearService,
-  CreateAcademicYearInput,
-  UpdateAcademicYearInput,
-} from './academic_year.service';
-import { LocalAuthGuard } from '../admin/auth/guards'; 
+import { AdminLocalAuthGuard } from '../auth/admin/guards'; 
+
+import { AcademicYearService, CreateAcademicYearInput, UpdateAcademicYearInput } from './academic_year.service';
 
 @Controller('academic-years')
 export class AcademicYearController {
@@ -23,7 +10,7 @@ export class AcademicYearController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @UseGuards(LocalAuthGuard)
+  @UseGuards(AdminLocalAuthGuard)
   create(@Body() body: CreateAcademicYearInput): Promise<AcademicYear> {
     return this.academicYearService.create(body);
   }
@@ -34,7 +21,7 @@ export class AcademicYearController {
   }
 
   @Patch(':year')
-  @UseGuards(LocalAuthGuard)
+  @UseGuards(AdminLocalAuthGuard)
   update(
     @Param('year') year: string,
     @Body() body: UpdateAcademicYearInput,

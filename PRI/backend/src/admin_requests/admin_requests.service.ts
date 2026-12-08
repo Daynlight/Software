@@ -7,7 +7,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import {
   AdminRequest,
   AdminRequestStatus,

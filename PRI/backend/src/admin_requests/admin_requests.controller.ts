@@ -22,10 +22,10 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { UsosSessionUser } from '../auth/auth.types';
-import { SessionGuard } from '../auth/session.guard';
-import { LocalAuthGuard } from '../admin/auth/guards';
+import { CurrentUser } from '../auth/usos/current-user.decorator';
+import { UsosSessionUser } from '../auth/usos/auth.types';
+import { SessionGuard } from '../auth/usos/session.guard';
+import { AdminLocalAuthGuard } from '../auth/admin/guards';
 import {
   AdminRequestsService,
   CreateAdminRequestInput,
@@ -65,8 +65,8 @@ export class AdminRequestsController {
   }
 
   @Get()
-  @UseGuards(LocalAuthGuard)
-  @ApiOperation({ summary: 'Pobierz listę próśb (admin — LocalAuthGuard)' })
+  @UseGuards(AdminLocalAuthGuard)
+  @ApiOperation({ summary: 'Pobierz listę próśb (admin — AdminLocalAuthGuard)' })
   @ApiOkResponse({ description: 'Lista próśb administracyjnych' })
   @ApiUnauthorizedResponse({ description: 'Niepoprawne dane logowania admina' })
   list(@Query() query: ListAdminRequestsQuery) {
@@ -74,9 +74,9 @@ export class AdminRequestsController {
   }
 
   @Post(':requestId/accept')
-  @UseGuards(LocalAuthGuard)
+  @UseGuards(AdminLocalAuthGuard)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zaakceptuj prośbę (admin — LocalAuthGuard)' })
+  @ApiOperation({ summary: 'Zaakceptuj prośbę (admin — AdminLocalAuthGuard)' })
   @ApiBody({ type: ReviewAdminRequestInput, required: false })
   @ApiOkResponse({ description: 'Prośba zaakceptowana' })
   @ApiUnauthorizedResponse({ description: 'Niepoprawne dane logowania admina' })
@@ -90,9 +90,9 @@ export class AdminRequestsController {
   }
 
   @Post(':requestId/reject')
-  @UseGuards(LocalAuthGuard)
+  @UseGuards(AdminLocalAuthGuard)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Odrzuć prośbę (admin — LocalAuthGuard)' })
+  @ApiOperation({ summary: 'Odrzuć prośbę (admin — AdminLocalAuthGuard)' })
   @ApiBody({ type: ReviewAdminRequestInput, required: false })
   @ApiOkResponse({ description: 'Prośba odrzucona' })
   @ApiUnauthorizedResponse({ description: 'Niepoprawne dane logowania admina' })

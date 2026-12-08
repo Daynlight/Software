@@ -17,7 +17,7 @@ import {
 } from '../database/groups_members/groups_members.entity';
 import { Group } from '../database/groups/groups.entity';
 import { User, UserRole } from '../database/users/users.entity';
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
 import { ListJoinRequestsQueryDto } from './dto/list-join-requests.dto';

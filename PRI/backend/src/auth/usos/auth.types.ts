@@ -3,7 +3,7 @@ export interface UsosToken {
   secret: string;
 }
 
-import { UserRole } from '../database/users/users.entity';
+import { UserRole } from '../../database/users/users.entity';
 
 export type UsosHandshake = UsosToken;
 

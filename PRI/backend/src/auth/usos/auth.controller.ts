@@ -1,32 +1,12 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Logger,
-  Post,
-  Query,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Logger, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CookieOptions, Request, Response } from 'express';
-import { AuthService } from './auth.service';
-import {
-  HANDSHAKE_COOKIE,
-  HANDSHAKE_TTL_SECONDS,
-  SESSION_COOKIE,
-} from './auth.constants';
+
+import { HANDSHAKE_COOKIE, HANDSHAKE_TTL_SECONDS, SESSION_COOKIE } from './auth.constants';
 import { AuthenticatedRequest, SessionGuard } from './session.guard';
 import { UsosSessionUser } from './auth.types';
 
-interface MasterLoginBody {
-  id?: string | number;
-  master_key?: string;
-  masterKey?: string;
-}
+import { AuthService } from './auth.service';
 
 @Controller('auth')
 export class AuthController {
@@ -55,49 +35,6 @@ export class AuthController {
       response.redirect(
         `${this.config.get('frontendUrl')}/login?error=usos_unavailable`,
       );
-    }
-  }
-
-  @Post('usos/login_master')
-  async loginMaster(
-    @Body() body: MasterLoginBody,
-    @Req() request: Request,
-    @Res() response: Response,
-  ): Promise<void> {
-    const frontendUrl = this.config.get('frontendUrl');
-    const submittedKey = body?.master_key ?? body?.masterKey ?? '';
-
-    try {
-      const { sessionToken } = await this.auth.loginWithMasterKey(
-        body?.id ?? '',
-        submittedKey,
-      );
-
-      response.cookie(
-        SESSION_COOKIE,
-        sessionToken,
-        this.sessionCookieOptions(),
-      );
-
-      if (request.accepts('html')) {
-        response.redirect(`${frontendUrl}/dashboard`);
-        return;
-      }
-
-      response.status(HttpStatus.OK).json({ ok: true, redirectTo: `${frontendUrl}/dashboard` });
-    } catch (error) {
-      this.logger.warn(
-        `Logowanie przez Master Key nie powiodło się: ${(error as Error).message}`,
-      );
-
-      if (request.accepts('html')) {
-        response.redirect(`${frontendUrl}/login?error=master_auth_failed`);
-        return;
-      }
-
-      response.status(HttpStatus.UNAUTHORIZED).json({
-        message: (error as Error).message,
-      });
     }
   }
 
@@ -137,8 +74,7 @@ export class AuthController {
     return request.user;
   }
 
-  @Post('logout')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @Get('logout')
   logout(@Res({ passthrough: true }) response: Response): void {
     response.clearCookie(SESSION_COOKIE, { path: '/' });
   }

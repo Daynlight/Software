@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { AdminsService } from '../admin.service';
+
+import { AdminsService } from '../../admin/admin.service';
 import { Admin } from '../../database/admin/admin.entity';
 
 @Injectable()
-export class AuthService {
+export class AdminAuthService {
   constructor(private admins: AdminsService, private jwt: JwtService) {}
 
   async validateAdmin(email: string, password: string) {

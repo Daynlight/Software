@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
-import { UsosSessionUser } from '../auth/auth.types';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { SessionGuard } from '../auth/session.guard';
+import { UsosSessionUser } from '../auth/usos/auth.types';
+import { CurrentUser } from '../auth/usos/current-user.decorator';
+import { SessionGuard } from '../auth/usos/session.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ProfileService, ProfileView } from './profile.service';
 

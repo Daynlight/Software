@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createOAuthAuthorizationHeader } from './oauth-signature';
-import { UserRole } from '../database/users/users.entity';
+import { UserRole } from '../../database/users/users.entity';
 import {
   UsosHandshake,
   UsosProfile,

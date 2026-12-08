@@ -3,11 +3,11 @@ import {
   Patch, Post, Request, UseGuards,
 } from '@nestjs/common';
 import { AdminsService } from './admin.service';
-import { JwtAuthGuard } from './auth/guards';
+import { AdminJwtAuthGuard } from '../auth/admin/guards';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { ChangePasswordDto } from './dto/change_password.dto';
 
-@UseGuards(JwtAuthGuard) 
+@UseGuards(AdminJwtAuthGuard) 
 @Controller('admin')
 export class AdminController {
   constructor(private admins: AdminsService) {}

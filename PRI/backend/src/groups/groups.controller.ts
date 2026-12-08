@@ -23,9 +23,9 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { UsosSessionUser } from '../auth/auth.types';
-import { SessionGuard } from '../auth/session.guard';
+import { CurrentUser } from '../auth/usos/current-user.decorator';
+import { UsosSessionUser } from '../auth/usos/auth.types';
+import { SessionGuard } from '../auth/usos/session.guard';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { ListJoinRequestsQueryDto } from './dto/list-join-requests.dto';
 import { SearchGroupsQueryDto } from './dto/search-groups.dto';
