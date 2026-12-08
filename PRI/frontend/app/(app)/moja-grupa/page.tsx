@@ -15,6 +15,12 @@ type SessionUserWithRole = {
   role?: string;
 };
 
+type GroupWithBounds = ReturnType<typeof useMyGroup>["group"] & {
+  minMembers?: number;
+  minUsers?: number;
+  maxUsers?: number;
+};
+
 export default function MyGroupPage() {
   const user = useSessionUser() as SessionUserWithRole | null;
   const isPromotor = user?.role?.toUpperCase() === "PROMOTOR";
@@ -95,7 +101,12 @@ export default function MyGroupPage() {
     );
   }
 
-  const isLeader = group.leader.id === user.id;
+  const typedGroup = group as NonNullable<GroupWithBounds>;
+  const isLeader = typedGroup.leader.id === user.id;
+  const minMembers = typedGroup.minMembers ?? typedGroup.minUsers ?? 1;
+  const maxMembers = typedGroup.maxMembers ?? typedGroup.maxUsers ?? typedGroup.memberCount;
+  const freeSlots = Math.max(0, maxMembers - typedGroup.memberCount);
+  const isFull = typedGroup.memberCount >= maxMembers;
 
   return (
     <div>
@@ -106,7 +117,7 @@ export default function MyGroupPage() {
               Moja grupa
             </p>
             <h1 className="mt-3 max-w-[20ch] font-serif text-[44px] leading-[1.02] tracking-[-0.01em]">
-              {group.name}
+              {typedGroup.name}
             </h1>
           </div>
           <div className="flex items-end gap-3">
@@ -114,16 +125,16 @@ export default function MyGroupPage() {
               aria-hidden="true"
               className="font-logo text-[54px] leading-none text-primary"
             >
-              {group.freeSlots}
+              {freeSlots}
             </span>
             <span className="pb-1 text-xs leading-5 text-muted">
-              {group.isFull ? "komplet" : "wolne miejsca"}
+              {isFull ? "komplet" : "wolne miejsca"}
             </span>
           </div>
         </div>
 
         <p className="mt-5 max-w-[70ch] text-base leading-7 text-muted">
-          {group.description}
+          {typedGroup.description}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -136,12 +147,12 @@ export default function MyGroupPage() {
               Edytuj dane
             </button>
           )}
-          <LeaveGroupButton group={group} isLeader={isLeader} />
+          <LeaveGroupButton group={typedGroup} isLeader={isLeader} />
         </div>
 
         {editing && (
           <GroupEditForm
-            group={group}
+            group={typedGroup}
             onCancel={() => setEditing(false)}
             onUpdated={() => {
               setEditing(false);
@@ -154,13 +165,13 @@ export default function MyGroupPage() {
           <div className="flex gap-2">
             <dt className="text-muted">Lider</dt>
             <dd className="font-medium">
-              {group.leader.firstName} {group.leader.lastName}
+              {typedGroup.leader.firstName} {typedGroup.leader.lastName}
             </dd>
           </div>
           <div className="flex gap-2">
             <dt className="text-muted">Skład</dt>
             <dd className="font-medium">
-              {group.memberCount} z {group.maxMembers} osób
+              {typedGroup.memberCount} z {maxMembers} osób (min. {minMembers})
             </dd>
           </div>
           <div className="flex gap-2">
@@ -176,11 +187,11 @@ export default function MyGroupPage() {
             Członkowie
           </h2>
           <p className="text-sm text-muted">
-            {group.memberCount} z {group.maxMembers} osób
+            {typedGroup.memberCount} z {maxMembers} osób (min. {minMembers})
           </p>
         </div>
         <div className="mt-3">
-          <GroupMembers groupId={group.id} />
+          <GroupMembers groupId={typedGroup.id} />
         </div>
       </section>
 
@@ -194,7 +205,10 @@ export default function MyGroupPage() {
 
           {isLeader ? (
             <div className="mt-3">
-              <JoinRequestInbox groupId={group.id} onChanged={() => void refresh()} />
+              <JoinRequestInbox
+                groupId={typedGroup.id}
+                onChanged={() => void refresh()}
+              />
             </div>
           ) : (
             <p className="mt-4 max-w-[58ch] text-sm leading-6 text-muted">
@@ -207,8 +221,9 @@ export default function MyGroupPage() {
         <aside className="border-t border-foreground pt-4">
           <h2 className="font-serif text-xl">Co dalej</h2>
           <p className="mt-3 text-sm leading-6 text-muted">
-            Skład grupy możesz uzupełniać prośbami z giełdy. Pamiętaj, że po
-            szóstym członku grupa jest pełna.
+            Skład grupy możesz uzupełniać prośbami z giełdy. Dopuszczalna
+            liczba osób w aktywnym roku akademickim wynosi od {minMembers} do{" "}
+            {maxMembers}.
           </p>
           {!isLeader && (
             <Link

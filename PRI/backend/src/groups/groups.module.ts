@@ -7,11 +7,12 @@ import { GroupMember } from '../database/groups_members/groups_members.entity';
 import { JoinRequest } from '../database/join_requests/join-requests.entity';
 import { UserDBModule } from '../database/users/users.module';
 import { GroupsController } from './groups.controller';
+import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import { GroupsService } from './groups.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Group, GroupMember, JoinRequest]),
+    TypeOrmModule.forFeature([Group, GroupMember, JoinRequest, AcademicYear]),
     UsosAuthModule,
     UserDBModule,
   ],

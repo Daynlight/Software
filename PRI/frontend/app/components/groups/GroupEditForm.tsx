@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GroupSummary, updateGroup } from "../../lib/groups-client";
 import {
   GroupFieldErrors,
@@ -11,12 +11,18 @@ const field =
   "w-full rounded-[2px] border border-field bg-white px-4 py-3 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const label = "mb-1 block text-sm font-medium leading-6";
 
+type GroupSummaryWithLimits = GroupSummary & {
+  minMembers?: number;
+  minUsers?: number;
+  maxUsers?: number;
+};
+
 export default function GroupEditForm({
   group,
   onCancel,
   onUpdated,
 }: {
-  group: GroupSummary;
+  group: GroupSummaryWithLimits;
   onCancel: () => void;
   onUpdated: (group: GroupSummary) => void;
 }) {
@@ -27,6 +33,16 @@ export default function GroupEditForm({
   const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+
+  const minUsers = group.minMembers ?? group.minUsers ?? 1;
+  const maxUsers = group.maxMembers ?? group.maxUsers ?? null;
+
+  useEffect(() => {
+    setName(group.name);
+    setDescription(group.description);
+    setErrors({});
+    setServerError(null);
+  }, [group.id, group.name, group.description]);
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>,
@@ -72,6 +88,17 @@ export default function GroupEditForm({
       className="flex flex-col gap-5 border-y border-foreground py-5"
       aria-label="Edycja grupy"
     >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span>
+          Liczebność grupy: {group.memberCount}
+          {maxUsers !== null ? ` / ${maxUsers}` : ""}
+        </span>
+        <span>
+          Limit roku akademickiego: min. {minUsers}
+          {maxUsers !== null ? `, maks. ${maxUsers}` : ""}
+        </span>
+      </div>
+
       <div>
         <div className="mb-1 flex items-baseline justify-between gap-4">
           <label htmlFor="edit-group-name" className={label}>

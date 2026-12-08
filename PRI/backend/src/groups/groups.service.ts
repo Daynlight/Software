@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Not, QueryFailedError, Repository } from 'typeorm';
+import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import {
   JoinRequest,
   JoinRequestStatus,
@@ -23,7 +24,8 @@ import { UpdateGroupDto } from './dto/update-group.dto';
 import { ListJoinRequestsQueryDto } from './dto/list-join-requests.dto';
 import { SearchGroupsQueryDto } from './dto/search-groups.dto';
 import {
-  MAX_MEMBERS,
+  GroupWarning,
+  GroupWarningCode,
   RECOMMENDED_MEMBERS,
   groupSizeWarnings,
 } from './groups.constants';
@@ -53,6 +55,12 @@ interface AcceptConflict {
 
 type AcceptOutcome = AcceptSuccess | AcceptConflict;
 
+interface GroupLimits {
+  minUsers: number;
+  maxUsers: number;
+  academicYear: AcademicYear;
+}
+
 @Injectable()
 export class GroupsService {
   constructor(
@@ -62,14 +70,81 @@ export class GroupsService {
     private readonly membersRepository: Repository<GroupMember>,
     @InjectRepository(JoinRequest)
     private readonly requestsRepository: Repository<JoinRequest>,
+    @InjectRepository(AcademicYear)
+    private readonly academicYearsRepository: Repository<AcademicYear>,
     private readonly dataSource: DataSource,
   ) {}
+
+  private async getGroupLimits(): Promise<GroupLimits> {
+    const activeYear = await this.academicYearsRepository.findOne({
+      where: { is_active: true },
+    });
+
+    if (!activeYear) {
+      throw new NotFoundException('Brak aktywnego roku akademickiego');
+    }
+
+    return {
+      minUsers: activeYear.min_users_in_group,
+      maxUsers: activeYear.max_users_in_group,
+      academicYear: activeYear,
+    };
+  }
+
+  private assertGroupFormationOpen(limits: GroupLimits, now = new Date()): void {
+    const { academicYear } = limits;
+
+    if (now < academicYear.group_creation_starts_at) {
+      throw new BadRequestException(
+        'Tworzenie grup i wysyłanie próśb o dołączenie jeszcze się nie rozpoczęło',
+      );
+    }
+
+    if (now >= academicYear.project_starts_at) {
+      throw new BadRequestException(
+        'Etap tworzenia grup i obsługi próśb o dołączenie zakończył się wraz ze startem projektu',
+      );
+    }
+
+    if (academicYear.ends_at && now > academicYear.ends_at) {
+      throw new BadRequestException('Aktywny rok akademicki już się zakończył');
+    }
+  }
+
+  private buildRequestWarnings(
+    memberCountAfterChange: number,
+    limits: GroupLimits,
+  ): GroupWarning[] {
+    const warnings: GroupWarning[] = [...groupSizeWarnings(memberCountAfterChange)];
+
+    if (memberCountAfterChange < limits.minUsers) {
+      warnings.push({
+        code: GroupWarningCode.GROUP_IS_LARGE,
+        message: `Grupa ma obecnie ${memberCountAfterChange} z wymaganych minimalnie ${limits.minUsers} członków w roku ${limits.academicYear.year}.`,
+      });
+    } else if (memberCountAfterChange >= limits.maxUsers) {
+      warnings.push({
+        code: GroupWarningCode.GROUP_IS_FULL,
+        message: `Grupa osiągnęła maksymalny limit ${limits.maxUsers} członków dla roku ${limits.academicYear.year}.`,
+      });
+    }
+
+    return warnings;
+  }
 
   async create(
     user: UsosSessionUser,
     dto: CreateGroupDto,
   ): Promise<GroupSummary> {
     this.assertStudent(user);
+    const limits = await this.getGroupLimits();
+    this.assertGroupFormationOpen(limits);
+
+    if (limits.maxUsers < 1) {
+      throw new BadRequestException(
+        'Maksymalna liczba użytkowników w grupie musi wynosić co najmniej 1',
+      );
+    }
 
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -112,10 +187,15 @@ export class GroupsService {
           },
           true,
           JoinRequestStatus.ACCEPTED,
+          limits,
         );
       });
     } catch (error) {
       this.rethrowUnique(error, 'Użytkownik należy już do grupy');
+      this.rethrowCheckViolation(
+        error,
+        'Nieprawidłowa liczebność grupy względem ograniczeń roku akademickiego',
+      );
       throw error;
     }
   }
@@ -126,6 +206,7 @@ export class GroupsService {
     dto: UpdateGroupDto,
   ): Promise<GroupSummary> {
     await this.assertLeader(groupId, user.id);
+    const limits = await this.getGroupLimits();
 
     if (dto.name === undefined && dto.description === undefined) {
       throw new BadRequestException('Podaj nazwę lub opis grupy');
@@ -151,10 +232,13 @@ export class GroupsService {
       group.leader,
       true,
       JoinRequestStatus.ACCEPTED,
+      limits,
     );
   }
 
   async leave(user: UsosSessionUser, groupId: string): Promise<void> {
+    const limits = await this.getGroupLimits();
+
     await this.dataSource.transaction(async (manager) => {
       const group = await manager
         .getRepository(Group)
@@ -178,6 +262,15 @@ export class GroupsService {
       if (group.member_count <= 1) {
         await manager.remove(group);
         return;
+      }
+
+      if (
+        group.member_count >= limits.minUsers &&
+        group.member_count - 1 < limits.minUsers
+      ) {
+        throw new BadRequestException(
+          `Grupa musi liczyć co najmniej ${limits.minUsers} użytkowników`,
+        );
       }
 
       if (membership.role === MemberRole.LEADER) {
@@ -306,10 +399,12 @@ export class GroupsService {
 
     return memberViews;
   }
+
   async search(
     user: UsosSessionUser,
     query: SearchGroupsQueryDto,
   ): Promise<Paginated<GroupSummary>> {
+    const limits = await this.getGroupLimits();
     const builder = this.groupsRepository
       .createQueryBuilder('g')
       .innerJoinAndSelect('g.leader', 'leader');
@@ -340,15 +435,15 @@ export class GroupsService {
     if (query.hasFreeSlots !== undefined) {
       builder.andWhere(
         query.hasFreeSlots
-          ? 'g.member_count < :maxMembers'
-          : 'g.member_count >= :maxMembers',
-        { maxMembers: MAX_MEMBERS },
+          ? 'g.member_count < :maxUsers'
+          : 'g.member_count >= :maxUsers',
+        { maxUsers: limits.maxUsers },
       );
     }
 
     if (query.minFreeSlots !== undefined) {
-      builder.andWhere(':maxMembers - g.member_count >= :minFreeSlots', {
-        maxMembers: MAX_MEMBERS,
+      builder.andWhere(':maxUsers - g.member_count >= :minFreeSlots', {
+        maxUsers: limits.maxUsers,
         minFreeSlots: query.minFreeSlots,
       });
     }
@@ -412,6 +507,7 @@ export class GroupsService {
             : pendingGroupIds.has(group.id)
               ? JoinRequestStatus.PENDING
               : null,
+          limits,
         );
       }),
       page: query.page,
@@ -426,7 +522,15 @@ export class GroupsService {
     groupId: string,
   ): Promise<JoinRequestResult> {
     this.assertStudent(user);
+    const limits = await this.getGroupLimits();
+    this.assertGroupFormationOpen(limits);
     const group = await this.getGroupOrThrow(groupId);
+
+    if (group.member_count >= limits.maxUsers) {
+      throw new ConflictException(
+        `Grupa osiągnęła maksymalną liczbę użytkowników (${limits.maxUsers}) w roku ${limits.academicYear.year}`,
+      );
+    }
 
     const membership = await this.membersRepository.findOne({
       where: { user_id: user.id },
@@ -465,7 +569,7 @@ export class GroupsService {
           student_number: user.studentNumber,
           email: user.email,
         }),
-        warnings: groupSizeWarnings(group.member_count),
+        warnings: this.buildRequestWarnings(group.member_count, limits),
       };
     } catch (error) {
       this.rethrowUnique(
@@ -515,6 +619,8 @@ export class GroupsService {
     requestId: string,
   ): Promise<JoinRequestResult> {
     await this.assertLeader(groupId, user.id);
+    const limits = await this.getGroupLimits();
+    this.assertGroupFormationOpen(limits);
 
     let outcome: AcceptOutcome;
     try {
@@ -526,6 +632,10 @@ export class GroupsService {
             .setLock('pessimistic_write')
             .where('g.id = :groupId', { groupId })
             .getOne();
+
+          if (!group) {
+            throw new NotFoundException('Grupa nie istnieje');
+          }
 
           const request = await manager
             .getRepository(JoinRequest)
@@ -555,7 +665,7 @@ export class GroupsService {
             return { status: 'conflict', reason: 'USER_IN_GROUP' };
           }
 
-          if (group.member_count >= MAX_MEMBERS) {
+          if (group.member_count >= limits.maxUsers) {
             return { status: 'conflict', reason: 'GROUP_FULL' };
           }
 
@@ -603,20 +713,24 @@ export class GroupsService {
       );
     } catch (error) {
       this.rethrowUnique(error, 'Użytkownik należy już do innej grupy');
+      this.rethrowCheckViolation(
+        error,
+        `Liczba członków grupy przekracza limit (${limits.maxUsers}) dla roku ${limits.academicYear.year}`,
+      );
       throw error;
     }
 
     if (outcome.status === 'conflict') {
       throw new ConflictException(
         outcome.reason === 'GROUP_FULL'
-          ? 'Grupa osiągnęła maksymalną liczbę członków'
+          ? `Grupa osiągnęła maksymalną liczbę użytkowników (${limits.maxUsers}) w roku ${limits.academicYear.year}`
           : 'Użytkownik należy już do innej grupy',
       );
     }
 
     return {
       request: this.toRequestView(outcome.request, outcome.target),
-      warnings: groupSizeWarnings(outcome.memberCount),
+      warnings: this.buildRequestWarnings(outcome.memberCount, limits),
     };
   }
 
@@ -701,8 +815,9 @@ export class GroupsService {
     leader: Pick<User, 'id' | 'first_name' | 'last_name'>,
     isMember: boolean,
     myRequestStatus: JoinRequestStatus | null,
+    limits: GroupLimits,
   ): GroupSummary {
-    const freeSlots = Math.max(0, MAX_MEMBERS - group.member_count);
+    const freeSlots = Math.max(0, limits.maxUsers - group.member_count);
 
     return {
       id: group.id,
@@ -714,10 +829,10 @@ export class GroupsService {
         lastName: leader.last_name,
       },
       memberCount: group.member_count,
-      maxMembers: MAX_MEMBERS,
+      maxMembers: limits.maxUsers,
       recommendedMembers: RECOMMENDED_MEMBERS,
       freeSlots,
-      isFull: group.member_count >= MAX_MEMBERS,
+      isFull: group.member_count >= limits.maxUsers,
       isLarge: group.member_count >= RECOMMENDED_MEMBERS,
       createdAt: group.created_at,
       isMember,
@@ -758,6 +873,16 @@ export class GroupsService {
         .driverError?.code === '23505'
     ) {
       throw new ConflictException(message);
+    }
+  }
+
+  private rethrowCheckViolation(error: unknown, message: string): void {
+    if (
+      error instanceof QueryFailedError &&
+      (error as QueryFailedError & { driverError?: { code?: string } })
+        .driverError?.code === '23514'
+    ) {
+      throw new BadRequestException(message);
     }
   }
 }

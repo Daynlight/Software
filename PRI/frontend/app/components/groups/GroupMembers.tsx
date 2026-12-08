@@ -4,7 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { getGroupMembers, GroupMember } from "../../lib/groups-client";
 import RoleBadge from "./RoleBadge";
 
-export default function GroupMembers({ groupId }: { groupId: string }) {
+interface GroupMembersProps {
+  groupId: string;
+  refreshKey?: string | number;
+}
+
+export default function GroupMembers({
+  groupId,
+  refreshKey = 0,
+}: GroupMembersProps) {
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,10 +24,13 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
   useEffect(() => {
     let active = true;
 
+    setLoading(true);
+    setError(null);
+
     void fetchMembers()
       .then((items) => {
         if (active) {
-          setMembers(items);
+          setMembers(Array.isArray(items) ? items : []);
         }
       })
       .catch((cause: unknown) => {
@@ -40,14 +51,15 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
     return () => {
       active = false;
     };
-  }, [fetchMembers]);
+  }, [fetchMembers, refreshKey]);
 
   const retry = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     try {
-      setMembers(await fetchMembers());
+      const items = await fetchMembers();
+      setMembers(Array.isArray(items) ? items : []);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -94,6 +106,10 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
         const roleUpper = String(member.role ?? "").toUpperCase();
         const isLeader = roleUpper === "LEADER";
         const isPromotor = roleUpper === "PROMOTOR";
+        const fullName =
+          [member.user?.firstName, member.user?.lastName]
+            .filter(Boolean)
+            .join(" ") || "Nieznany użytkownik";
 
         return (
           <li
@@ -101,15 +117,13 @@ export default function GroupMembers({ groupId }: { groupId: string }) {
             className="flex flex-col gap-2 border-b border-border py-4 sm:flex-row sm:items-baseline sm:justify-between"
           >
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="font-serif text-xl leading-tight">
-                {member.user.firstName} {member.user.lastName}
-              </p>
+              <p className="font-serif text-xl leading-tight">{fullName}</p>
               {isLeader && <RoleBadge label="Lider" />}
               {isPromotor && <RoleBadge label="Promotor" />}
             </div>
             <div className="text-sm leading-5 text-muted sm:text-right">
-              <p>Numer albumu: {member.user.studentNumber ?? "brak danych"}</p>
-              <p>{member.user.email ?? "Brak adresu e-mail"}</p>
+              <p>Numer albumu: {member.user?.studentNumber ?? "brak danych"}</p>
+              <p>{member.user?.email ?? "Brak adresu e-mail"}</p>
             </div>
           </li>
         );
