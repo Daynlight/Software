@@ -1,7 +1,10 @@
 import {
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Logger,
+  Post,
   Query,
   Req,
   Res,
@@ -86,7 +89,8 @@ export class AuthController {
     return request.user;
   }
 
-  @Get('logout')
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
   logout(@Res({ passthrough: true }) response: Response): void {
     response.clearCookie(SESSION_COOKIE, { path: '/' });
   }
