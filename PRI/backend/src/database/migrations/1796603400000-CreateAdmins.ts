@@ -23,11 +23,15 @@ export class CreateAdmins1796603400000 implements MigrationInterface {
     const password = process.env.ADMIN_PASSWORD;
 
     if (!email || !password) {
-      console.warn('[CreateAdmins] ADMIN_EMAIL / ADMIN_PASSWORD not set - skipping initial admin');
+      console.warn(
+        '[CreateAdmins] ADMIN_EMAIL / ADMIN_PASSWORD not set - skipping initial admin',
+      );
       return;
     }
     if (password.length < 8) {
-      throw new Error('[CreateAdmins] ADMIN_PASSWORD must be at least 8 characters');
+      throw new Error(
+        '[CreateAdmins] ADMIN_PASSWORD must be at least 8 characters',
+      );
     }
 
     const hash = await bcrypt.hash(password, 12);

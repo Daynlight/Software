@@ -114,7 +114,10 @@ export class GroupsService {
     return Math.min(rawCap, limits.maxUsers);
   }
 
-  private assertGroupFormationOpen(limits: GroupLimits, now = new Date()): void {
+  private assertGroupFormationOpen(
+    limits: GroupLimits,
+    now = new Date(),
+  ): void {
     const { academicYear } = limits;
 
     if (now < academicYear.group_creation_starts_at) {

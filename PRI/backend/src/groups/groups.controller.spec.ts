@@ -1,4 +1,4 @@
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import { UserRole } from '../database/users/users.entity';
 import { GroupsController } from './groups.controller';
 import { GroupsService } from './groups.service';

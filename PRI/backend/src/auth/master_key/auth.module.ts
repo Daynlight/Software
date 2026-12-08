@@ -7,7 +7,6 @@ import { UsosOAuthClient } from '../usos/usos-oauth.client';
 import { SessionService } from '../usos/session.service';
 import { SessionGuard } from '../usos/session.guard';
 
-import { UsersService } from '../../database/users/users.service';
 import { UserDBModule } from '../../database/users/users.module';
 
 import { MasterKeyAuthController } from './auth.controller';

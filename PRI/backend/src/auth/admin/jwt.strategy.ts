@@ -7,7 +7,10 @@ import { AdminsService } from '../../admin/admin.service';
 
 @Injectable()
 export class AdminJwtStrategy extends PassportStrategy(Strategy) {
-  constructor(cfg: ConfigService, private admins: AdminsService) {
+  constructor(
+    cfg: ConfigService,
+    private admins: AdminsService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -18,6 +21,6 @@ export class AdminJwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: { sub: string }) {
     const admin = await this.admins.findById(payload.sub);
     if (!admin || !admin.isActive) throw new UnauthorizedException();
-    return admin; 
+    return admin;
   }
 }

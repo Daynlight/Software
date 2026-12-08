@@ -232,9 +232,27 @@ describe("MyGroupPage", () => {
     ).toHaveAttribute("href", "/gielda");
   });
 
+
+  it("falls back to the member count when no maximum is exposed", () => {
+    useMyGroupMock.mockReturnValue(
+      state({
+        group: {
+          ...group,
+          memberCount: 6,
+          maxMembers: undefined as never,
+          maxUsers: undefined,
+        },
+      }),
+    );
+
+    render(<MyGroupPage />);
+
+    expect(screen.getByText("komplet")).toBeInTheDocument();
+  });
+
   it("shows the full group state", () => {
     useMyGroupMock.mockReturnValue(
-      state({ group: { ...group, isFull: true, freeSlots: 0 } }),
+      state({ group: { ...group, memberCount: 6, maxMembers: undefined as never, maxUsers: 6, isFull: true, freeSlots: 0 } }),
     );
 
     render(<MyGroupPage />);

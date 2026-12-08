@@ -213,14 +213,12 @@ export class AcademicYearService {
       throw new BadRequestException('One or more dates are invalid.');
     }
 
-    if (
-      !(
-        params.groupCreationStartsAt <= params.projectStartsAt &&
-        params.projectStartsAt <= params.defenseRegistrationStartsAt &&
-        params.defenseRegistrationStartsAt <= params.defenseStartsAt &&
-        (!params.endsAt || params.defenseStartsAt <= params.endsAt)
-      )
-    ) {
+    if (!(
+      params.groupCreationStartsAt <= params.projectStartsAt &&
+      params.projectStartsAt <= params.defenseRegistrationStartsAt &&
+      params.defenseRegistrationStartsAt <= params.defenseStartsAt &&
+      (!params.endsAt || params.defenseStartsAt <= params.endsAt)
+    )) {
       throw new BadRequestException(
         'Stage transition dates must be in chronological order.',
       );

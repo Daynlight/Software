@@ -42,11 +42,15 @@ export class AdminRequestsController {
   @UseGuards(SessionGuard)
   @ApiCookieAuth('pri_session')
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Wyślij prośbę administracyjną (użytkownik z sesją)' })
+  @ApiOperation({
+    summary: 'Wyślij prośbę administracyjną (użytkownik z sesją)',
+  })
   @ApiCreatedResponse({ description: 'Prośba została utworzona' })
   @ApiUnauthorizedResponse({ description: 'Brak aktywnej sesji użytkownika' })
   @ApiForbiddenResponse({ description: 'Brak uprawnień do wysłania prośby' })
-  @ApiConflictResponse({ description: 'Istnieje już oczekująca prośba tego typu' })
+  @ApiConflictResponse({
+    description: 'Istnieje już oczekująca prośba tego typu',
+  })
   create(
     @CurrentUser() user: UsosSessionUser,
     @Body() dto: CreateAdminRequestInput,
@@ -66,7 +70,9 @@ export class AdminRequestsController {
 
   @Get()
   @UseGuards(AdminLocalAuthGuard)
-  @ApiOperation({ summary: 'Pobierz listę próśb (admin — AdminLocalAuthGuard)' })
+  @ApiOperation({
+    summary: 'Pobierz listę próśb (admin — AdminLocalAuthGuard)',
+  })
   @ApiOkResponse({ description: 'Lista próśb administracyjnych' })
   @ApiUnauthorizedResponse({ description: 'Niepoprawne dane logowania admina' })
   list(@Query() query: ListAdminRequestsQuery) {

@@ -53,3 +53,9 @@ jobs:
 
       - name: Run backend e2e tests
         run: npm run test:e2e --prefix PRI/backend
+
+      - name: Run backend database e2e tests
+        run: npm run test:db --prefix PRI/backend
+
+      - name: Run backend HTTP e2e tests
+        run: npm run test:http --prefix PRI/backend

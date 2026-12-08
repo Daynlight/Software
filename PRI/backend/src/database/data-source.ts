@@ -24,7 +24,7 @@ export const databaseEntities = [
   PromotorRequest,
   AcademicYear,
   Admin,
-  AdminRequest
+  AdminRequest,
 ];
 
 export const AppDataSource = new DataSource({
@@ -43,7 +43,7 @@ export const AppDataSource = new DataSource({
     CreateAdmins1796603400000,
     CreateAdminRequests1796603400001,
     UpdateGroupsMemberCountCheckConstraint1765209600000,
-    UpdateGroupConstraints1765220600000
+    UpdateGroupConstraints1765220600000,
   ],
   synchronize: false,
 });

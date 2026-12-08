@@ -1,4 +1,12 @@
-import { Body, Controller, HttpStatus, Logger, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpStatus,
+  Logger,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { CookieOptions, Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 
@@ -46,7 +54,9 @@ export class MasterKeyAuthController {
         return;
       }
 
-      response.status(HttpStatus.OK).json({ ok: true, redirectTo: `${frontendUrl}/dashboard` });
+      response
+        .status(HttpStatus.OK)
+        .json({ ok: true, redirectTo: `${frontendUrl}/dashboard` });
     } catch (error) {
       this.logger.warn(
         `Logowanie przez Master Key nie powiodło się: ${(error as Error).message}`,

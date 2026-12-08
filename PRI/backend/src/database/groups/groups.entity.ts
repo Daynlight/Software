@@ -16,7 +16,9 @@ import { User } from '../users/users.entity';
 @Entity('groups')
 @Check('"member_count" >= 1')
 @Check('"promotor_id" IS NULL OR "promotor_id" <> "leader_id"')
-@Check('"max_members" IS NULL OR ("max_members" >= 1 AND "max_members" >= "member_count")')
+@Check(
+  '"max_members" IS NULL OR ("max_members" >= 1 AND "max_members" >= "member_count")',
+)
 export class Group {
   @PrimaryGeneratedColumn('uuid')
   id: string;

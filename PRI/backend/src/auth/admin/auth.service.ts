@@ -7,14 +7,18 @@ import { Admin } from '../../database/admin/admin.entity';
 
 @Injectable()
 export class AdminAuthService {
-  constructor(private admins: AdminsService, private jwt: JwtService) {}
+  constructor(
+    private admins: AdminsService,
+    private jwt: JwtService,
+  ) {}
 
   async validateAdmin(email: string, password: string) {
     const admin = await this.admins.findByEmailWithPassword(email);
     if (!admin || !admin.isActive) return null;
     const ok = await bcrypt.compare(password, admin.password);
     if (!ok) return null;
-    const { password: _omit, ...safe } = admin;
+    const { password: storedPassword, ...safe } = admin;
+    void storedPassword;
     return safe as Admin;
   }
 

@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import { User } from '../database/users/users.entity';
 import { ProfileController } from './profile.controller';
 import { ProfileService } from './profile.service';
@@ -12,12 +12,17 @@ describe('Profile', () => {
   const session = { id: 'user-1' } as UsosSessionUser;
 
   beforeEach(() => {
-    repo.findOne.mockReset().mockResolvedValue({ id: 'user-1', about: null, skills: null });
+    repo.findOne
+      .mockReset()
+      .mockResolvedValue({ id: 'user-1', about: null, skills: null });
     repo.save.mockReset().mockImplementation(async (user) => user);
   });
 
   it('returns empty strings for a profile that was never filled in', async () => {
-    await expect(controller.get(session)).resolves.toEqual({ about: '', skills: '' });
+    await expect(controller.get(session)).resolves.toEqual({
+      about: '',
+      skills: '',
+    });
     expect(repo.findOne).toHaveBeenCalledWith({ where: { id: 'user-1' } });
   });
 
@@ -31,13 +36,21 @@ describe('Profile', () => {
   });
 
   it('changes only the fields that were sent and clears blank ones', async () => {
-    repo.findOne.mockResolvedValue({ id: 'user-1', about: 'Stary opis', skills: 'SQL' });
+    repo.findOne.mockResolvedValue({
+      id: 'user-1',
+      about: 'Stary opis',
+      skills: 'SQL',
+    });
 
-    await expect(controller.update(session, { skills: '   ' })).resolves.toEqual({
+    await expect(
+      controller.update(session, { skills: '   ' }),
+    ).resolves.toEqual({
       about: 'Stary opis',
       skills: '',
     });
-    expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ skills: null }));
+    expect(repo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ skills: null }),
+    );
   });
 
   it('fails for a user that does not exist', async () => {

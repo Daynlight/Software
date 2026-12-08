@@ -1,15 +1,14 @@
 import {
   ExecutionContext,
   INestApplication,
-  NotFoundException,
   UnauthorizedException,
   ValidationPipe,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import request = require('supertest');
+import * as request from 'supertest';
 import { AppDataSource } from '../src/database/data-source';
-import { SessionGuard } from '../src/auth/session.guard';
+import { SessionGuard } from '../src/auth/usos/session.guard';
 import { Group } from '../src/database/groups/groups.entity';
 import { PromotorRequest } from '../src/database/promotor-request/promotor-request.entity';
 import { UsersService } from '../src/database/users/users.service';
@@ -27,14 +26,25 @@ describe('Promotors API (real PostgreSQL DB smoke E2E)', () => {
 
   beforeAll(async () => {
     const actualDb = AppDataSource.options.database;
-    if (!process.env.DB_DATABASE || !/(^|_)test$/.test(process.env.DB_DATABASE) || actualDb !== process.env.DB_DATABASE) {
+    if (
+      !process.env.DB_DATABASE ||
+      !/(^|_)test$/.test(process.env.DB_DATABASE) ||
+      actualDb !== process.env.DB_DATABASE
+    ) {
       throw new Error('Tests may run ONLY on a separate _test database.');
     }
 
-    const usersStub = { findPromotors: jest.fn().mockResolvedValue([]), findById: jest.fn() };
+    const usersStub = {
+      findPromotors: jest.fn().mockResolvedValue([]),
+      findById: jest.fn(),
+    };
     const moduleRef = await Test.createTestingModule({
       imports: [
-        TypeOrmModule.forRoot({ ...AppDataSource.options, synchronize: false, migrationsRun: false }),
+        TypeOrmModule.forRoot({
+          ...AppDataSource.options,
+          synchronize: false,
+          migrationsRun: false,
+        }),
         TypeOrmModule.forFeature([PromotorRequest, Group]),
       ],
       controllers: [PromotorsController],
@@ -56,7 +66,9 @@ describe('Promotors API (real PostgreSQL DB smoke E2E)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
   });
 

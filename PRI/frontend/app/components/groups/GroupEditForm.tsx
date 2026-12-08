@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { GroupSummary, updateGroup } from "../../lib/groups-client";
 import {
   GroupFieldErrors,
@@ -24,8 +24,8 @@ export default function GroupEditForm({
   onCancel: () => void;
   onUpdated: (group: GroupSummary) => void;
 }) {
-  const academicMin = group.academicMinMembers;
-  const academicMax = group.academicMaxMembers;
+  const academicMin = group.academicMinMembers ?? 1;
+  const academicMax = group.academicMaxMembers ?? group.maxMembers;
   const minAllowedCap = Math.max(1, academicMin, group.memberCount);
 
   const [name, setName] = useState(group.name);
@@ -40,14 +40,6 @@ export default function GroupEditForm({
   const nameRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const maxMembersRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setName(group.name);
-    setDescription(group.description);
-    setMaxMembers(String(group.maxMembers));
-    setErrors({});
-    setServerError(null);
-  }, [group]);
 
   function validateCap(rawValue: string): { value: number; error?: string } {
     const trimmed = rawValue.trim();
@@ -159,7 +151,7 @@ export default function GroupEditForm({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>
           Liczebność grupy: {group.memberCount} / {group.maxMembers}
-          {group.groupMaxMembers !== null
+          {group.groupMaxMembers != null
             ? ` (limit grupy: ${group.groupMaxMembers})`
             : ""}
         </span>

@@ -36,7 +36,7 @@ import { UserDBModule } from './users/users.module';
             CreateAdmins1796603400000,
             CreateAdminRequests1796603400001,
             UpdateGroupsMemberCountCheckConstraint1765209600000,
-            UpdateGroupConstraints1765220600000
+            UpdateGroupConstraints1765220600000,
           ],
           migrationsRun: true,
           migrationsTransactionMode: 'each',

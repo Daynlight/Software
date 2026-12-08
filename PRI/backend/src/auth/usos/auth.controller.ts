@@ -1,8 +1,20 @@
-import { Controller, Get, Logger, Query, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Logger,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CookieOptions, Request, Response } from 'express';
 
-import { HANDSHAKE_COOKIE, HANDSHAKE_TTL_SECONDS, SESSION_COOKIE } from './auth.constants';
+import {
+  HANDSHAKE_COOKIE,
+  HANDSHAKE_TTL_SECONDS,
+  SESSION_COOKIE,
+} from './auth.constants';
 import { AuthenticatedRequest, SessionGuard } from './session.guard';
 import { UsosSessionUser } from './auth.types';
 

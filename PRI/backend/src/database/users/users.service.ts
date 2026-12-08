@@ -68,7 +68,7 @@ export class UsersService {
     if (search?.trim()) {
       const term = `%${search.trim().toLowerCase()}%`;
       qb.andWhere(
-        '(LOWER(user.first_name) LIKE :term OR LOWER(user.last_name) LIKE :term OR LOWER(COALESCE(user.email, \'\')) LIKE :term)',
+        "(LOWER(user.first_name) LIKE :term OR LOWER(user.last_name) LIKE :term OR LOWER(COALESCE(user.email, '')) LIKE :term)",
         { term },
       );
     }
