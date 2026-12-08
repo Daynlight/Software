@@ -157,7 +157,7 @@ describe('AcademicYearService', () => {
   });
 
   it('updates every provided field and clears the end date', async () => {
-    const { service, repository, txRepo, updateQuery, execute } = setup();
+    const { service, repository, txRepo, execute } = setup();
     const current = stored();
     repository.findOne.mockResolvedValue(current);
     txRepo.save.mockImplementation(async (value: unknown) => value);

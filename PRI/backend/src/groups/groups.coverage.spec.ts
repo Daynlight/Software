@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { User, UserRole } from '../database/users/users.entity';
 import { Group } from '../database/groups/groups.entity';
@@ -12,10 +8,6 @@ import {
   MemberRole,
 } from '../database/groups_members/groups_members.entity';
 import { JoinRequest } from '../database/join_requests/join-requests.entity';
-import {
-  PromotorRequest,
-  PromotorRequestStatus,
-} from '../database/promotor-request/promotor-request.entity';
 import { databaseEntities } from '../database/data-source';
 import { UsosSessionUser } from '../auth/usos/auth.types';
 import { clearDatabase } from '../../test/db';
@@ -536,7 +528,16 @@ describe('GroupsService coverage edge cases', () => {
       academicYear: active,
     };
     const warnings = (
-      service as never as { buildRequestWarnings: Function }
+      service as never as {
+        buildRequestWarnings: (
+          count: number,
+          limits: {
+            minUsers: number;
+            maxUsers: number;
+            academicYear: AcademicYear;
+          },
+        ) => unknown[];
+      }
     ).buildRequestWarnings(0, limits);
     expect(warnings.length).toBeGreaterThan(0);
 
@@ -589,12 +590,16 @@ describe('GroupsService coverage edge cases', () => {
     } as never);
     expect(() =>
       (
-        service as never as { rethrowCheckViolation: Function }
+        service as never as {
+          rethrowCheckViolation: (error: unknown, message: string) => void;
+        }
       ).rethrowCheckViolation(check, 'zły limit'),
     ).toThrow(BadRequestException);
     expect(() =>
       (
-        service as never as { rethrowCheckViolation: Function }
+        service as never as {
+          rethrowCheckViolation: (error: unknown, message: string) => void;
+        }
       ).rethrowCheckViolation(new Error('other'), 'x'),
     ).not.toThrow();
   });

@@ -1,5 +1,4 @@
 import { AdminAuthController } from './auth.controller';
-import { AdminAuthService } from './auth.service';
 
 describe('AdminAuthController', () => {
   const auth = { login: jest.fn() } as any;

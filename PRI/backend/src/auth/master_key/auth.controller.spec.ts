@@ -1,6 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
 import { MasterKeyAuthController } from './auth.controller';
-import { MasterKeyAuthService } from './auth.service';
 
 function setup() {
   const auth = { loginWithMasterKey: jest.fn() } as any;
