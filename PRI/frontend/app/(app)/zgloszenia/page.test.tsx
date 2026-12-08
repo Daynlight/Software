@@ -41,6 +41,8 @@ const group: GroupSummary = {
   id: "group-1",
   name: "Zespół A",
   description: "Opis projektu",
+  isListed: true,
+  isLocked: false,
   leader: { id: "leader-1", firstName: "Jan", lastName: "Kowalski" },
   memberCount: 5,
   maxMembers: 6,

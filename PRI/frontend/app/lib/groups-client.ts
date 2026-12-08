@@ -16,6 +16,8 @@ export interface GroupSummary {
   id: string;
   name: string;
   description: string;
+  isListed: boolean;
+  isLocked: boolean;
   leader: GroupLeader;
   memberCount: number;
   maxMembers: number;
@@ -190,6 +192,13 @@ export function updateGroup(
     method: "PATCH",
     body: JSON.stringify(input),
   });
+}
+
+export function publishGroupListing(groupId: string): Promise<GroupSummary> {
+  return apiFetch<GroupSummary>(
+    `/groups/${encodeURIComponent(groupId)}/listing`,
+    { method: "POST" },
+  );
 }
 
 export function leaveGroup(groupId: string): Promise<void> {

@@ -14,6 +14,8 @@ function group(overrides: Partial<GroupSummary> = {}): GroupSummary {
     id: "group-1",
     name: "Zespół A",
     description: "Aplikacja do planowania zajęć.",
+    isListed: true,
+    isLocked: false,
     leader: { id: "leader-1", firstName: "Jan", lastName: "Kowalski" },
     memberCount: 3,
     maxMembers: 6,
@@ -61,5 +63,12 @@ describe("GroupBoardRow", () => {
 
     expect(screen.getByText("Duża grupa")).toBeInTheDocument();
     expect(screen.queryByText("Komplet")).not.toBeInTheDocument();
+  });
+
+  it("dims a locked group and labels it closed", () => {
+    render(<GroupBoardRow group={group({ isLocked: true })} canJoin />);
+
+    expect(screen.getByText("Grupa zamknięta")).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveClass("opacity-60");
   });
 });

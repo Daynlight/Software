@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -11,7 +12,7 @@ import { SessionService } from './session.service';
 import { UsosOAuthClient } from './usos-oauth.client';
 import { UsosSessionUser } from './auth.types';
 import { UsersService } from '../database/users/users.service';
-import { UserRole } from '../database/users/users.entity';
+import { StudentType, UserRole } from '../database/users/users.entity';
 
 export interface LoginStart {
   authorizationUrl: string;
@@ -94,6 +95,7 @@ export class AuthService {
       email: dbUser.email,
       photoUrl: usosProfile.photoUrl,
       role: dbUser.role,
+      studentType: dbUser.student_type ?? null,
     };
 
     const sessionToken = await this.sessions.issue(sessionUser);
@@ -153,9 +155,51 @@ export class AuthService {
       email: dbUser.email,
       photoUrl: null,
       role: dbUser.role,
+      studentType: dbUser.student_type ?? null,
     };
 
     const sessionToken = await this.sessions.issue(sessionUser);
 
     return { user: sessionUser, sessionToken };
-  }}
+  }
+
+  async getCurrentUser(sessionUser: UsosSessionUser): Promise<UsosSessionUser> {
+    const user = await this.users.findById(sessionUser.id);
+    if (!user) {
+      throw new UnauthorizedException('Brak aktywnej sesji');
+    }
+
+    return {
+      ...sessionUser,
+      firstName: user.first_name,
+      lastName: user.last_name,
+      studentNumber: user.student_number,
+      email: user.email,
+      role: user.role,
+      studentType: user.student_type ?? null,
+    };
+  }
+
+  async selectStudentType(
+    userId: string,
+    studentType: StudentType,
+  ): Promise<StudentType> {
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('Brak aktywnej sesji');
+    }
+    if (user.role !== UserRole.STUDENT) {
+      throw new ForbiddenException('Tylko studenci mogą ustawić tryb studiów.');
+    }
+    if (user.student_type != null) {
+      throw new ConflictException('Tryb studiów został już wybrany.');
+    }
+
+    const updated = await this.users.setStudentTypeIfUnset(userId, studentType);
+    if (!updated) {
+      throw new ConflictException('Tryb studiów został już wybrany.');
+    }
+
+    return studentType;
+  }
+}

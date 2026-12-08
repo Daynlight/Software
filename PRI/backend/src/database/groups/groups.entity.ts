@@ -23,6 +23,9 @@ export class Group {
   @Column({ type: 'text' })
   description: string;
 
+  @Column({ type: 'boolean', default: true })
+  is_listed: boolean;
+
   @Column({ type: 'uuid' })
   leader_id: string;
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import UserPhoto from "./UserPhoto";
 import { useState } from "react";
+import { StudentType } from "../lib/session-client";
 
 export type ProfileFormUser = {
   firstName: string;
@@ -10,6 +11,7 @@ export type ProfileFormUser = {
   indexNumber: string;
   email: string | null;
   photoUrl: string | null;
+  studentType?: StudentType | null;
   about: string;
   skills: string;
 };
@@ -27,6 +29,17 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
     { label: "Nazwisko", value: user.lastName },
     { label: "Numer albumu", value: user.indexNumber },
     { label: "E-mail", value: user.email ?? "Brak danych" },
+    ...(user.studentType
+      ? [
+          {
+            label: "Tryb studiów",
+            value:
+              user.studentType === "DZIENNY"
+                ? "Student dzienny"
+                : "Student zaoczny",
+          },
+        ]
+      : []),
   ];
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -54,7 +67,10 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
 
         <div className="flex flex-col gap-4">
           <div>
-            <label htmlFor="about" className="mb-1 block text-sm leading-6 text-muted">
+            <label
+              htmlFor="about"
+              className="mb-1 block text-sm leading-6 text-muted"
+            >
               O mnie
             </label>
             <textarea
@@ -71,7 +87,10 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
           </div>
 
           <div>
-            <label htmlFor="skills" className="mb-1 block text-sm leading-6 text-muted">
+            <label
+              htmlFor="skills"
+              className="mb-1 block text-sm leading-6 text-muted"
+            >
               Umiejętności
             </label>
             <textarea
@@ -96,7 +115,8 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
       <div className="flex flex-wrap items-center justify-end gap-4">
         {saved && (
           <p role="status" className="mr-auto text-sm">
-            Dane nie zostały jeszcze wysłane na serwer (backend w przygotowaniu).
+            Dane nie zostały jeszcze wysłane na serwer (backend w
+            przygotowaniu).
           </p>
         )}
         <Link href="/dashboard" className="text-[15px] underline">

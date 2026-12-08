@@ -1,5 +1,6 @@
-import { UserRole } from './users.entity';
+import { StudentType, UserRole } from './users.entity';
 import { UsersService } from './users.service';
+import { IsNull } from 'typeorm';
 
 const storedUser = {
   id: 'user-1',
@@ -12,13 +13,26 @@ const storedUser = {
 };
 
 function createService() {
+  const queryBuilder = {
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
+    getMany: jest.fn(),
+  };
   const repository = {
     findOne: jest.fn(),
     create: jest.fn((data: unknown) => data),
     save: jest.fn((data: unknown) => data),
+    update: jest.fn(),
+    createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
   };
 
-  return { service: new UsersService(repository as never), repository };
+  return {
+    service: new UsersService(repository as never),
+    repository,
+    queryBuilder,
+  };
 }
 
 describe('UsersService', () => {
@@ -81,5 +95,59 @@ describe('UsersService', () => {
     expect(repository.save).toHaveBeenCalledWith(
       expect.objectContaining({ id: storedUser.id, last_name: 'Nowak' }),
     );
+  });
+
+  it('only lists promotors with remaining project capacity', async () => {
+    const { service, repository, queryBuilder } = createService();
+    queryBuilder.getMany.mockResolvedValue([]);
+
+    await service.findPromotors();
+
+    expect(repository.createQueryBuilder).toHaveBeenCalledWith('user');
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'user.max_projects > (SELECT COUNT(*) FROM groups project WHERE project.promotor_id = user.id)',
+    );
+  });
+
+  it('updates the stored promotor project limit', async () => {
+    const { service, repository } = createService();
+    const user = { ...storedUser, max_projects: 0 };
+    repository.findOne.mockResolvedValue(user);
+    repository.save.mockImplementation(async (record: unknown) => record);
+
+    await expect(service.updateMaxProjects('user-1', 2)).resolves.toEqual({
+      ...user,
+      max_projects: 2,
+    });
+    expect(repository.save).toHaveBeenCalledWith({
+      ...user,
+      max_projects: 2,
+    });
+  });
+
+  it('sets the student type only while the student has no choice saved', async () => {
+    const { service, repository } = createService();
+    repository.update.mockResolvedValue({ affected: 1 });
+
+    await expect(
+      service.setStudentTypeIfUnset('user-1', StudentType.ZAOCZNY),
+    ).resolves.toBe(true);
+    expect(repository.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'user-1',
+        role: UserRole.STUDENT,
+        student_type: IsNull(),
+      }),
+      { student_type: StudentType.ZAOCZNY },
+    );
+  });
+
+  it('reports when the student type was already chosen', async () => {
+    const { service, repository } = createService();
+    repository.update.mockResolvedValue({ affected: 0 });
+
+    await expect(
+      service.setStudentTypeIfUnset('user-1', StudentType.DZIENNY),
+    ).resolves.toBe(false);
   });
 });

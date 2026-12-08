@@ -13,6 +13,8 @@ function group(): GroupSummary {
     id: "group-1",
     name: "Zespół A",
     description: "Opis projektu inżynierskiego",
+    isListed: true,
+    isLocked: false,
     leader: { id: "leader-1", firstName: "Jan", lastName: "Kowalski" },
     memberCount: 3,
     maxMembers: 6,

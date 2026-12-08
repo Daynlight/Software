@@ -13,6 +13,8 @@ function group(overrides: Partial<GroupSummary> = {}): GroupSummary {
     id: "group-1",
     name: "Zespół A",
     description: "Opis projektu",
+    isListed: true,
+    isLocked: false,
     leader: { id: "leader-1", firstName: "Jan", lastName: "Kowalski" },
     memberCount: 2,
     maxMembers: 6,
@@ -67,6 +69,17 @@ describe("GroupJoinAction", () => {
       />,
     );
     expect(screen.getByText("Tylko studenci.")).toBeInTheDocument();
+  });
+
+  it("does not allow joining a locked group", () => {
+    render(<GroupJoinAction group={group({ isLocked: true })} />);
+
+    expect(
+      screen.getByText("Grupa jest zamknięta po przypisaniu promotora."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Poproś o dołączenie" }),
+    ).not.toBeInTheDocument();
   });
 
   it("warns about a full or large group before joining", () => {

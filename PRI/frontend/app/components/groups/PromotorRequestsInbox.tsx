@@ -114,7 +114,7 @@ export default function PromotorRequestsInbox() {
       );
       setMessage(
         deciding.action === "accept"
-          ? "Zgłoszenie zostało zaakceptowane przez promotora; oczekuje na potwierdzenie grupy."
+          ? "Zgłoszenie zostało zaakceptowane. Grupa została zablokowana."
           : "Zgłoszenie zostało odrzucone.",
       );
       setDeciding(null);
@@ -278,7 +278,7 @@ export default function PromotorRequestsInbox() {
                           </label>
                           {deciding.action === "accept" && (
                             <p className="text-sm">
-                              Po akceptacji zgłoszenie przejdzie do statusu zaakceptowane przez promotora i będzie wymagało potwierdzenia przez grupę.
+                              Po akceptacji promotor zostanie przypisany do grupy, a grupa zostanie zablokowana. Oczekujące prośby o dołączenie zostaną anulowane.
                             </p>
                           )}
                           <textarea

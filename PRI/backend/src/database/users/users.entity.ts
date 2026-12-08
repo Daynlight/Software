@@ -15,6 +15,11 @@ export enum UserRole {
   OTHER = 'OTHER',
 }
 
+export enum StudentType {
+  DZIENNY = 'DZIENNY',
+  ZAOCZNY = 'ZAOCZNY',
+}
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -37,6 +42,17 @@ export class User {
 
   @Column({ type: 'enum', enum: UserRole, default: UserRole.OTHER })
   role: UserRole;
+
+  @Column({ type: 'int', default: 0 })
+  max_projects: number;
+
+  @Column({
+    type: 'enum',
+    enum: StudentType,
+    enumName: 'users_student_type_enum',
+    nullable: true,
+  })
+  student_type: StudentType | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;

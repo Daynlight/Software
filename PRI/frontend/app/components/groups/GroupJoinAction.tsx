@@ -40,6 +40,14 @@ export default function GroupJoinAction({
     );
   }
 
+  if (group.isLocked) {
+    return (
+      <p className="max-w-[220px] text-sm leading-5 text-muted md:text-right">
+        Grupa jest zamknięta po przypisaniu promotora.
+      </p>
+    );
+  }
+
   if (group.myRequestStatus === "PENDING" || state === "sent") {
     return (
       <div className="flex flex-col items-start gap-2 md:items-end">

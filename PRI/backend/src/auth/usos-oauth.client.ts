@@ -42,7 +42,9 @@ export class UsosOAuthClient {
     });
 
     if (response.status !== 200) {
-      throw new BadGatewayException('USOS API odrzuciło żądanie tokenu');
+      throw new BadGatewayException(
+        `USOS API odrzuciło żądanie tokenu (HTTP ${response.status})`,
+      );
     }
 
     return this.parseToken(response.body);
@@ -85,6 +87,11 @@ export class UsosOAuthClient {
     options: { token?: UsosToken; body?: Record<string, string> },
   ): Promise<UsosResponse> {
     const url = `${this.config.get('usos.baseUrl')}${path}`;
+    const body = Object.fromEntries(
+      Object.entries(options.body ?? {}).filter(
+        ([key]) => !key.startsWith('oauth_'),
+      ),
+    );
     const authorization = createOAuthAuthorizationHeader({
       method,
       url,
@@ -102,12 +109,12 @@ export class UsosOAuthClient {
         method,
         headers: {
           Authorization: authorization,
-          ...(options.body
+          ...(Object.keys(body).length > 0
             ? { 'Content-Type': 'application/x-www-form-urlencoded' }
             : {}),
         },
-        body: options.body
-          ? new URLSearchParams(options.body).toString()
+        body: Object.keys(body).length > 0
+          ? new URLSearchParams(body).toString()
           : undefined,
         signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
       });

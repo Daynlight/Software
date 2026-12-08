@@ -112,10 +112,12 @@ describe('createOAuthAuthorizationHeader', () => {
       url: 'https://example.com/services/oauth/request_token',
       token: undefined,
       tokenSecret: undefined,
-      extraParams: { oauth_callback: 'oob' },
+      extraParams: { oauth_callback: 'oob', scopes: 'email|studies' },
     });
 
     expect(header).toContain('oauth_signature=');
+    expect(header).toContain('oauth_callback="oob"');
+    expect(header).not.toContain('scopes=');
     expect(header).not.toContain('oauth_token=');
   });
 });

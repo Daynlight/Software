@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   NotFoundException,
+  Patch,
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
@@ -33,11 +34,12 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { UsosSessionUser } from '../auth/auth.types';
 import { SessionGuard } from '../auth/session.guard';
 import { PromotorRequestStatus } from '../database/promotor-request/promotor-request.entity';
+import { UpdatePromotorCapacityDto } from './dto/update-promotor-capacity.dto';
 import {
   PromotorRequestView,
   PromotorsService,
 } from './promotors.service';
-import { PromotorSummary } from './promotors.types';
+import { PromotorCapacity, PromotorSummary } from './promotors.types';
 
 export class CreatePromotorRequestDto {
   @IsUUID()
@@ -66,10 +68,31 @@ export class PromotorsController {
   @Get()
   @ApiOperation({ summary: 'Pobierz listę promotorów' })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiOkResponse({ description: 'Lista promotorów' })
+  @ApiOkResponse({ description: 'Lista promotorów z wolnymi miejscami' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   list(@Query('search') search?: string): Promise<PromotorSummary[]> {
     return this.promotorsService.list(search);
+  }
+
+  @Get('me/capacity')
+  @ApiOperation({ summary: 'Pobierz limit projektów promotora' })
+  @ApiOkResponse({ description: 'Limit i liczba prowadzonych projektów' })
+  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
+  getMyCapacity(@CurrentUser() user: UsosSessionUser): Promise<PromotorCapacity> {
+    return this.promotorsService.getCapacity(user.id);
+  }
+
+  @Patch('me/capacity')
+  @ApiOperation({ summary: 'Zmień limit projektów promotora' })
+  @ApiOkResponse({ description: 'Zapisany limit i liczba prowadzonych projektów' })
+  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
+  @ApiForbiddenResponse({ description: 'Użytkownik nie jest promotorem' })
+  @ApiBadRequestResponse({ description: 'Limit musi być nieujemną liczbą całkowitą' })
+  updateMyCapacity(
+    @CurrentUser() user: UsosSessionUser,
+    @Body() dto: UpdatePromotorCapacityDto,
+  ): Promise<PromotorCapacity> {
+    return this.promotorsService.updateCapacity(user.id, dto.maxProjects);
   }
 
   @Get('requests')
@@ -108,7 +131,10 @@ export class PromotorsController {
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
   @ApiNotFoundResponse({ description: 'Grupa lub promotor nie istnieje' })
   @ApiBadRequestResponse({ description: 'Wskazany użytkownik nie jest promotorem' })
-  @ApiConflictResponse({ description: 'Grupa ma już aktywne zgłoszenie do tego promotora' })
+  @ApiConflictResponse({
+    description:
+      'Grupa ma już aktywne zgłoszenie do promotora lub promotor osiągnął limit projektów',
+  })
   createRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('groupId', ParseUUIDPipe) groupId: string,
@@ -123,12 +149,15 @@ export class PromotorsController {
 
   @Post('requests/:requestId/accept')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zaakceptuj zgłoszenie grupy przez promotora (krok 2)' })
-  @ApiOkResponse({ description: 'Zgłoszenie zostało zaakceptowane przez promotora' })
+  @ApiOperation({ summary: 'Zaakceptuj zgłoszenie i przypisz promotora do grupy' })
+  @ApiOkResponse({ description: 'Promotor został przypisany, a grupa zablokowana' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest przypisanym promotorem' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
+  @ApiConflictResponse({
+    description:
+      'Zgłoszenie nie jest oczekujące lub promotor osiągnął limit projektów',
+  })
   acceptRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,
@@ -139,7 +168,7 @@ export class PromotorsController {
 
   @Post('requests/:requestId/confirm')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Potwierdź akceptację promotora przez lidera grupy (krok 3)' })
+  @ApiOperation({ summary: 'Zakończ starsze zgłoszenie oczekujące na potwierdzenie grupy' })
   @ApiOkResponse({ description: 'Promotor został przypisany do grupy' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })

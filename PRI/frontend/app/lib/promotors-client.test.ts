@@ -4,8 +4,10 @@ import {
   fetchAcceptedRequests,
   fetchGroupRequests,
   fetchPromotors,
+  fetchPromotorCapacity,
   fetchReceivedRequests,
   sendRequest,
+  updatePromotorCapacity,
 } from "./promotors-client";
 
 const fetchMock = jest.fn();
@@ -51,6 +53,30 @@ describe("promotors-client", () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2, "/api/promotors/requests?status=ACCEPTED", { credentials: "same-origin" },
+    );
+  });
+
+  it("fetches and updates promotor project capacity", async () => {
+    const capacity = { maxProjects: 2, acceptedProjects: 1 };
+    fetchMock.mockResolvedValue(response(capacity));
+
+    await expect(fetchPromotorCapacity()).resolves.toEqual(capacity);
+    await expect(updatePromotorCapacity(2)).resolves.toEqual(capacity);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/promotors/me/capacity",
+      { credentials: "same-origin" },
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "/api/promotors/me/capacity",
+      {
+        credentials: "same-origin",
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ maxProjects: 2 }),
+      },
     );
   });
 

@@ -5,3 +5,8 @@ export interface PromotorSummary {
   lastName: string;
   email: string | null;
 }
+
+export interface PromotorCapacity {
+  maxProjects: number;
+  acceptedProjects: number;
+}

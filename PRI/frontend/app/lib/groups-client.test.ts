@@ -6,6 +6,7 @@ import {
   GroupsApiError,
   leaveGroup,
   listJoinRequests,
+  publishGroupListing,
   rejectJoinRequest,
   requestJoin,
   searchGroups,
@@ -151,6 +152,17 @@ describe("groups API client", () => {
         body: JSON.stringify({ name: "Nowa nazwa" }),
         headers: { "Content-Type": "application/json" },
       }),
+    );
+  });
+
+  it("publishes a group listing", async () => {
+    fetchMock.mockResolvedValue(response({ id: "group-1", isListed: true }));
+
+    await publishGroupListing("group/1");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/groups/group%2F1/listing",
+      expect.objectContaining({ method: "POST" }),
     );
   });
 

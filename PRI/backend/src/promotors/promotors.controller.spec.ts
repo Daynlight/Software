@@ -15,6 +15,8 @@ describe('PromotorsController', () => {
 
   const serviceMock = {
     list: jest.fn(),
+    getCapacity: jest.fn(),
+    updateCapacity: jest.fn(),
     listPromotorRequests: jest.fn(),
     listGroupRequests: jest.fn(),
     createRequest: jest.fn(),
@@ -45,6 +47,23 @@ describe('PromotorsController', () => {
 
     await expect(controller.list()).resolves.toEqual([]);
     expect(serviceMock.list).toHaveBeenCalledWith(undefined);
+  });
+
+  it('GET /promotors/me/capacity pobiera limit promotora', async () => {
+    const result = { maxProjects: 2, acceptedProjects: 1 };
+    serviceMock.getCapacity.mockResolvedValue(result);
+
+    await expect(controller.getMyCapacity(user)).resolves.toEqual(result);
+    expect(serviceMock.getCapacity).toHaveBeenCalledWith(user.id);
+  });
+
+  it('PATCH /promotors/me/capacity aktualizuje limit promotora', async () => {
+    const dto = { maxProjects: 2 };
+    const result = { maxProjects: 2, acceptedProjects: 1 };
+    serviceMock.updateCapacity.mockResolvedValue(result);
+
+    await expect(controller.updateMyCapacity(user, dto)).resolves.toEqual(result);
+    expect(serviceMock.updateCapacity).toHaveBeenCalledWith(user.id, 2);
   });
 
   it('GET /promotors/requests pobiera zgloszenia aktualnego promotora', async () => {

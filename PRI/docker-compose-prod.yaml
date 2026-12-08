@@ -20,6 +20,8 @@ services:
       - USOS_SCOPES=${USOS_SCOPES}
       - FRONTEND_URL=${FRONTEND_URL}
       - SESSION_SECRET=${SESSION_SECRET}
+      - MASTER_KEY=${MASTER_KEY}
+    
     networks:
       - backend
       - backend_inner
@@ -67,6 +69,8 @@ services:
   nginx:
     build:
       context: nginx/
+    ports:
+      - "${NGINX_PORT:-8090}:80"
     depends_on:
       backend:
         condition: service_healthy

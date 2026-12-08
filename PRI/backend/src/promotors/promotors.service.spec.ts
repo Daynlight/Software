@@ -7,10 +7,14 @@ import {
 import { DataSource, In, Repository } from 'typeorm';
 import { Group } from '../database/groups/groups.entity';
 import {
+  JoinRequest,
+  JoinRequestStatus,
+} from '../database/join_requests/join-requests.entity';
+import {
   PromotorRequest,
   PromotorRequestStatus,
 } from '../database/promotor-request/promotor-request.entity';
-import { UserRole } from '../database/users/users.entity';
+import { User, UserRole } from '../database/users/users.entity';
 import { UsersService } from '../database/users/users.service';
 import { PromotorsService } from './promotors.service';
 
@@ -36,6 +40,7 @@ describe('PromotorsService', () => {
     last_name: 'Nowak',
     email: 'anna@example.edu',
     role: UserRole.PROMOTOR,
+    max_projects: 2,
   });
 
   const makeRequest = (overrides: Record<string, unknown> = {}) => ({
@@ -56,6 +61,7 @@ describe('PromotorsService', () => {
   const usersMock = {
     findPromotors: jest.fn(),
     findById: jest.fn(),
+    updateMaxProjects: jest.fn(),
   };
 
   const requestsRepoMock = {
@@ -68,6 +74,7 @@ describe('PromotorsService', () => {
 
   const groupsRepoMock = {
     findOne: jest.fn(),
+    count: jest.fn(),
   };
 
   // Uproszczone buildery TypeORM: nie polaczaja sie z prawdziwa baza.
@@ -92,7 +99,10 @@ describe('PromotorsService', () => {
   const managerMock = {
     getRepository: jest.fn(),
     findOne: jest.fn(),
+    count: jest.fn(),
+    create: jest.fn(),
     save: jest.fn(),
+    update: jest.fn(),
     createQueryBuilder: jest.fn(),
   };
 
@@ -107,8 +117,15 @@ describe('PromotorsService', () => {
 
     usersMock.findPromotors.mockResolvedValue([makePromotor()]);
     usersMock.findById.mockResolvedValue(makePromotor());
+    usersMock.updateMaxProjects.mockImplementation(
+      async (_id: string, maxProjects: number) => ({
+        ...makePromotor(),
+        max_projects: maxProjects,
+      }),
+    );
 
     groupsRepoMock.findOne.mockResolvedValue(makeGroup());
+    groupsRepoMock.count.mockResolvedValue(0);
     requestsRepoMock.find.mockResolvedValue([]);
     requestsRepoMock.findOne.mockResolvedValue(null);
     requestsRepoMock.create.mockImplementation((payload: object) => ({
@@ -129,9 +146,26 @@ describe('PromotorsService', () => {
     deleteBuilder.andWhere.mockReturnValue(deleteBuilder);
     deleteBuilder.execute.mockResolvedValue({ affected: 1 });
 
-    requestRepositoryInTransaction.createQueryBuilder.mockReturnValue(lockedRequestBuilder);
+    requestRepositoryInTransaction.createQueryBuilder.mockReturnValue(
+      lockedRequestBuilder,
+    );
     managerMock.getRepository.mockReturnValue(requestRepositoryInTransaction);
-    managerMock.findOne.mockResolvedValue(makeGroup());
+    managerMock.findOne.mockImplementation(
+      (entity: unknown, options?: { where?: { id?: string } }) => {
+        if (entity === PromotorRequest && options?.where?.id === requestId) {
+          return makeRequest();
+        }
+        if (entity === PromotorRequest) return null;
+        if (entity === User) return makePromotor();
+        return makeGroup();
+      },
+    );
+    managerMock.count.mockResolvedValue(0);
+    managerMock.create.mockImplementation((_entity: unknown, data: object) => ({
+      ...data,
+      id: requestId,
+      created_at: now,
+    }));
     managerMock.save.mockImplementation(
       async (_entity: unknown, record: unknown) => record,
     );
@@ -163,6 +197,50 @@ describe('PromotorsService', () => {
       expect(usersMock.findPromotors).toHaveBeenCalledWith('Anna');
     });
 
+    describe('capacity', () => {
+      it('returns the configured limit and count of assigned groups', async () => {
+        groupsRepoMock.count.mockResolvedValue(1);
+
+        await expect(service.getCapacity(promotorId)).resolves.toEqual({
+          maxProjects: 2,
+          acceptedProjects: 1,
+        });
+        expect(groupsRepoMock.count).toHaveBeenCalledWith({
+          where: { promotor_id: promotorId },
+        });
+      });
+
+      it('allows the promotor to update the fixed limit', async () => {
+        groupsRepoMock.count.mockResolvedValue(1);
+
+        await expect(service.updateCapacity(promotorId, 2)).resolves.toEqual({
+          maxProjects: 2,
+          acceptedProjects: 1,
+        });
+        expect(usersMock.updateMaxProjects).toHaveBeenCalledWith(promotorId, 2);
+      });
+
+      it.each([-1, 1.5, 2147483648])(
+        'rejects an invalid project limit: %s',
+        async (maxProjects) => {
+          await expect(
+            service.updateCapacity(promotorId, maxProjects),
+          ).rejects.toThrow(BadRequestException);
+        },
+      );
+
+      it('only allows promotors to view their capacity', async () => {
+        usersMock.findById.mockResolvedValue({
+          ...makePromotor(),
+          role: UserRole.STUDENT,
+        });
+
+        await expect(service.getCapacity(promotorId)).rejects.toThrow(
+          ForbiddenException,
+        );
+      });
+    });
+
     it('zwraca pusta liste, gdy nie ma wynikow', async () => {
       usersMock.findPromotors.mockResolvedValue([]);
       await expect(service.list()).resolves.toEqual([]);
@@ -172,7 +250,9 @@ describe('PromotorsService', () => {
   describe('listGroupRequests', () => {
     it('zwraca 404, gdy grupa nie istnieje', async () => {
       groupsRepoMock.findOne.mockResolvedValue(null);
-      await expect(service.listGroupRequests(groupId)).rejects.toThrow(NotFoundException);
+      await expect(service.listGroupRequests(groupId)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(requestsRepoMock.find).not.toHaveBeenCalled();
     });
 
@@ -212,7 +292,10 @@ describe('PromotorsService', () => {
     });
 
     it('uwzglednia opcjonalny status', async () => {
-      await service.listPromotorRequests(promotorId, PromotorRequestStatus.REJECTED);
+      await service.listPromotorRequests(
+        promotorId,
+        PromotorRequestStatus.REJECTED,
+      );
 
       expect(requestsRepoMock.find).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -229,7 +312,15 @@ describe('PromotorsService', () => {
     it('tworzy zgloszenie ze statusem PENDING jako lider grupy', async () => {
       const result = await service.createRequest(groupId, promotorId, leaderId);
 
-      expect(requestsRepoMock.create).toHaveBeenCalledWith({
+      expect(managerMock.findOne).toHaveBeenCalledWith(Group, {
+        where: { id: groupId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(managerMock.findOne).toHaveBeenCalledWith(User, {
+        where: { id: promotorId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(managerMock.create).toHaveBeenCalledWith(PromotorRequest, {
         group_id: groupId,
         promotor_id: promotorId,
         created_by_id: leaderId,
@@ -238,66 +329,95 @@ describe('PromotorsService', () => {
         group_responded_at: null,
         promotor_responded_at: null,
       });
-      expect(requestsRepoMock.save).toHaveBeenCalledTimes(1);
-      expect(result).toEqual(expect.objectContaining({
-        id: requestId,
-        groupId,
-        groupName: 'Zespol Alpha',
-        promotorId,
-        promotorName: 'Anna Nowak',
-        promotorEmail: 'anna@example.edu',
-        status: PromotorRequestStatus.PENDING,
-        message: null,
-        createdAt: now,
-      }));
+      expect(managerMock.save).toHaveBeenCalledWith(
+        PromotorRequest,
+        expect.objectContaining({ status: PromotorRequestStatus.PENDING }),
+      );
+      expect(result).toEqual(
+        expect.objectContaining({
+          id: requestId,
+          groupId,
+          groupName: 'Zespol Alpha',
+          promotorId,
+          promotorName: 'Anna Nowak',
+          promotorEmail: 'anna@example.edu',
+          status: PromotorRequestStatus.PENDING,
+          message: null,
+          createdAt: now,
+        }),
+      );
     });
 
     it('zwraca 404, gdy grupa nie istnieje', async () => {
-      groupsRepoMock.findOne.mockResolvedValue(null);
-      await expect(service.createRequest(groupId, promotorId, leaderId)).rejects.toThrow(
-        NotFoundException,
-      );
-      expect(requestsRepoMock.save).not.toHaveBeenCalled();
+      managerMock.findOne.mockResolvedValueOnce(null);
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).rejects.toThrow(NotFoundException);
+      expect(managerMock.save).not.toHaveBeenCalled();
     });
 
     it('zwraca 409, gdy grupa ma juz przypisanego promotora', async () => {
-      groupsRepoMock.findOne.mockResolvedValue({
+      managerMock.findOne.mockResolvedValueOnce({
         ...makeGroup(),
         promotor_id: promotorId,
       });
-      await expect(service.createRequest(groupId, promotorId, leaderId)).rejects.toThrow(
-        ConflictException,
-      );
-      expect(requestsRepoMock.save).not.toHaveBeenCalled();
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).rejects.toThrow(ConflictException);
+      expect(managerMock.save).not.toHaveBeenCalled();
+    });
+
+    it('zwraca 409, gdy promotor osiągnął limit projektów', async () => {
+      managerMock.count.mockResolvedValue(2);
+
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).rejects.toThrow(ConflictException);
+      expect(managerMock.save).not.toHaveBeenCalled();
     });
 
     it('zwraca 403, gdy zglaszajacy nie jest liderem grupy', async () => {
-      await expect(service.createRequest(groupId, promotorId, outsiderId)).rejects.toThrow(
-        ForbiddenException,
+      await expect(
+        service.createRequest(groupId, promotorId, outsiderId),
+      ).rejects.toThrow(ForbiddenException);
+      expect(managerMock.findOne).not.toHaveBeenCalledWith(
+        User,
+        expect.anything(),
       );
-      expect(usersMock.findById).not.toHaveBeenCalled();
     });
 
     it('zwraca 404 dla nieistniejacego promotora', async () => {
-      usersMock.findById.mockResolvedValue(null);
-      await expect(service.createRequest(groupId, promotorId, leaderId)).rejects.toThrow(
-        NotFoundException,
+      managerMock.findOne.mockImplementation((entity: unknown) =>
+        entity === Group ? makeGroup() : null,
       );
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('zwraca 400, gdy wskazany uzytkownik nie ma roli PROMOTOR', async () => {
-      usersMock.findById.mockResolvedValue({ ...makePromotor(), role: 'not-promotor' as UserRole });
-      await expect(service.createRequest(groupId, promotorId, leaderId)).rejects.toThrow(
-        BadRequestException,
+      managerMock.findOne.mockImplementation((entity: unknown) =>
+        entity === Group
+          ? makeGroup()
+          : { ...makePromotor(), role: 'not-promotor' as UserRole },
       );
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('zwraca 409 dla duplikatu oczekujacego zgloszenia do tego samego promotora', async () => {
-      requestsRepoMock.findOne.mockResolvedValue(makeRequest());
-      await expect(service.createRequest(groupId, promotorId, leaderId)).rejects.toThrow(
-        ConflictException,
+      managerMock.findOne.mockImplementation((entity: unknown) =>
+        entity === PromotorRequest
+          ? makeRequest()
+          : entity === User
+            ? makePromotor()
+            : makeGroup(),
       );
-      expect(requestsRepoMock.findOne).toHaveBeenCalledWith({
+      await expect(
+        service.createRequest(groupId, promotorId, leaderId),
+      ).rejects.toThrow(ConflictException);
+      expect(managerMock.findOne).toHaveBeenCalledWith(PromotorRequest, {
         where: {
           group_id: groupId,
           promotor_id: promotorId,
@@ -307,50 +427,123 @@ describe('PromotorsService', () => {
           ]),
         },
       });
-      expect(requestsRepoMock.save).not.toHaveBeenCalled();
+      expect(managerMock.save).not.toHaveBeenCalled();
     });
   });
 
   describe('acceptRequest', () => {
-    it('promotor akceptuje PENDING bez ostatecznego przypisywania grupy', async () => {
-      const group = makeGroup();
-      managerMock.findOne.mockResolvedValue(group);
+    it('promotor acceptance locks the group and cancels pending join requests', async () => {
       const result = await service.acceptRequest(requestId, promotorId);
 
       expect(dataSourceMock.transaction).toHaveBeenCalledTimes(1);
-      expect(lockedRequestBuilder.setLock).toHaveBeenCalledWith('pessimistic_write');
+      expect(lockedRequestBuilder.setLock).toHaveBeenCalledWith(
+        'pessimistic_write',
+      );
+      expect(managerMock.findOne).toHaveBeenCalledWith(PromotorRequest, {
+        where: { id: requestId },
+      });
+      expect(managerMock.findOne).toHaveBeenCalledWith(Group, {
+        where: { id: groupId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(managerMock.count).toHaveBeenCalledWith(Group, {
+        where: { promotor_id: promotorId },
+      });
       expect(lockedRequestBuilder.where).toHaveBeenCalledWith(
         'req.id = :requestId',
         { requestId },
       );
       expect(managerMock.save).toHaveBeenCalledWith(
-        PromotorRequest,
-        expect.objectContaining({ status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR }),
+        Group,
+        expect.objectContaining({ promotor_id: promotorId }),
       );
-      // Dopiero potwierdzenie grupy ma finalizowac wybor promotora.
-      expect(managerMock.save).not.toHaveBeenCalledWith(Group, expect.anything());
-      expect(deleteBuilder.execute).not.toHaveBeenCalled();
+      expect(managerMock.save).toHaveBeenCalledWith(
+        PromotorRequest,
+        expect.objectContaining({ status: PromotorRequestStatus.ACCEPTED }),
+      );
+      expect(managerMock.update).toHaveBeenCalledWith(
+        JoinRequest,
+        {
+          group_id: groupId,
+          status: JoinRequestStatus.PENDING,
+        },
+        expect.objectContaining({
+          status: JoinRequestStatus.CANCELLED,
+          decided_by: promotorId,
+        }),
+      );
+      expect(managerMock.update).not.toHaveBeenCalledWith(
+        PromotorRequest,
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(deleteBuilder.execute).toHaveBeenCalled();
       expect(result).toEqual(
         expect.objectContaining({
           id: requestId,
           groupName: 'Zespol Alpha',
-          status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
+          status: PromotorRequestStatus.ACCEPTED,
         }),
+      );
+    });
+
+    it('automatically rejects other applications when acceptance fills the limit', async () => {
+      managerMock.count.mockResolvedValue(1);
+
+      await service.acceptRequest(requestId, promotorId);
+
+      expect(managerMock.update).toHaveBeenCalledWith(
+        PromotorRequest,
+        {
+          promotor_id: promotorId,
+          status: PromotorRequestStatus.PENDING,
+        },
+        expect.objectContaining({
+          status: PromotorRequestStatus.REJECTED,
+          message: 'Promotor nie przyjmuje więcej projektów',
+          promotor_responded_at: expect.any(Date),
+        }),
+      );
+    });
+
+    it('rejects acceptance when the promotor has reached their capacity', async () => {
+      managerMock.count.mockResolvedValue(2);
+
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(ConflictException);
+      expect(managerMock.save).not.toHaveBeenCalledWith(
+        Group,
+        expect.anything(),
       );
     });
 
     it('zwraca 404, jesli zgloszenie nie istnieje', async () => {
       lockedRequestBuilder.getOne.mockResolvedValue(null);
-      await expect(service.acceptRequest(requestId, promotorId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(NotFoundException);
       expect(managerMock.save).not.toHaveBeenCalled();
     });
 
     it('zwraca 403, gdy inny uzytkownik probuje zaakceptowac', async () => {
-      await expect(service.acceptRequest(requestId, outsiderId)).rejects.toThrow(
-        ForbiddenException,
+      await expect(
+        service.acceptRequest(requestId, outsiderId),
+      ).rejects.toThrow(ForbiddenException);
+      expect(managerMock.save).not.toHaveBeenCalled();
+    });
+
+    it('zwraca 409, gdy grupa ma juz przypisanego promotora', async () => {
+      managerMock.findOne.mockImplementation((entity: unknown) =>
+        entity === PromotorRequest
+          ? makeRequest()
+          : { ...makeGroup(), promotor_id: outsiderId },
       );
+
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(ConflictException);
+      expect(lockedRequestBuilder.getOne).not.toHaveBeenCalled();
       expect(managerMock.save).not.toHaveBeenCalled();
     });
 
@@ -358,10 +551,57 @@ describe('PromotorsService', () => {
       lockedRequestBuilder.getOne.mockResolvedValue(
         makeRequest({ status: PromotorRequestStatus.REJECTED }),
       );
-      await expect(service.acceptRequest(requestId, promotorId)).rejects.toThrow(
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(ConflictException);
+      expect(deleteBuilder.execute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('confirmRequest', () => {
+    it('assigns the promotor and cancels pending group join requests', async () => {
+      lockedRequestBuilder.getOne.mockResolvedValue(
+        makeRequest({ status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR }),
+      );
+
+      const result = await service.confirmRequest(requestId, leaderId);
+
+      expect(managerMock.findOne).toHaveBeenCalledWith(Group, {
+        where: { id: groupId },
+        relations: ['leader'],
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(managerMock.save).toHaveBeenCalledWith(
+        Group,
+        expect.objectContaining({ promotor_id: promotorId }),
+      );
+      expect(managerMock.update).toHaveBeenCalledWith(
+        JoinRequest,
+        {
+          group_id: groupId,
+          status: JoinRequestStatus.PENDING,
+        },
+        expect.objectContaining({
+          status: JoinRequestStatus.CANCELLED,
+          decided_by: leaderId,
+        }),
+      );
+      expect(result.status).toBe(PromotorRequestStatus.ACCEPTED);
+    });
+
+    it('does not assign a second promotor to an already locked group', async () => {
+      lockedRequestBuilder.getOne.mockResolvedValue(
+        makeRequest({ status: PromotorRequestStatus.ACCEPTED_BY_PROMOTOR }),
+      );
+      managerMock.findOne.mockResolvedValue({
+        ...makeGroup(),
+        promotor_id: 'another-promotor',
+      });
+
+      await expect(service.confirmRequest(requestId, leaderId)).rejects.toThrow(
         ConflictException,
       );
-      expect(deleteBuilder.execute).not.toHaveBeenCalled();
+      expect(managerMock.update).not.toHaveBeenCalled();
     });
   });
 
@@ -369,9 +609,9 @@ describe('PromotorsService', () => {
     it.each([undefined, null, '', '   '])(
       'zwraca 400 dla pustego uzasadnienia: %s',
       async (message) => {
-        await expect(service.rejectRequest(requestId, promotorId, message)).rejects.toThrow(
-          BadRequestException,
-        );
+        await expect(
+          service.rejectRequest(requestId, promotorId, message),
+        ).rejects.toThrow(BadRequestException);
         expect(dataSourceMock.transaction).not.toHaveBeenCalled();
       },
     );
@@ -383,7 +623,9 @@ describe('PromotorsService', () => {
         '  Brak dostepnych terminow  ',
       );
 
-      expect(lockedRequestBuilder.setLock).toHaveBeenCalledWith('pessimistic_write');
+      expect(lockedRequestBuilder.setLock).toHaveBeenCalledWith(
+        'pessimistic_write',
+      );
       expect(managerMock.save).toHaveBeenCalledWith(
         PromotorRequest,
         expect.objectContaining({
@@ -398,24 +640,24 @@ describe('PromotorsService', () => {
 
     it('zwraca 404, gdy zgloszenie nie istnieje', async () => {
       lockedRequestBuilder.getOne.mockResolvedValue(null);
-      await expect(service.rejectRequest(requestId, promotorId, 'Powod')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.rejectRequest(requestId, promotorId, 'Powod'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('zwraca 403, gdy zgłoszenie odrzuca inny uzytkownik', async () => {
-      await expect(service.rejectRequest(requestId, outsiderId, 'Powod')).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        service.rejectRequest(requestId, outsiderId, 'Powod'),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('zwraca 409, gdy zgloszenie nie jest PENDING', async () => {
       lockedRequestBuilder.getOne.mockResolvedValue(
         makeRequest({ status: PromotorRequestStatus.ACCEPTED }),
       );
-      await expect(service.rejectRequest(requestId, promotorId, 'Powod')).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.rejectRequest(requestId, promotorId, 'Powod'),
+      ).rejects.toThrow(ConflictException);
     });
   });
 
@@ -423,10 +665,12 @@ describe('PromotorsService', () => {
     it('usuwa oczekujace zgloszenie, jesli dziala lider grupy', async () => {
       requestsRepoMock.findOne.mockResolvedValue(makeRequest());
 
-      await expect(service.cancelRequest(requestId, leaderId)).resolves.toEqual({
-        cancelled: true,
-        id: requestId,
-      });
+      await expect(service.cancelRequest(requestId, leaderId)).resolves.toEqual(
+        {
+          cancelled: true,
+          id: requestId,
+        },
+      );
       expect(requestsRepoMock.remove).toHaveBeenCalledTimes(1);
       expect(requestsRepoMock.findOne).toHaveBeenCalledWith({
         where: { id: requestId },
@@ -443,9 +687,9 @@ describe('PromotorsService', () => {
 
     it('zwraca 403, jesli zglaszajacy nie jest liderem grupy', async () => {
       requestsRepoMock.findOne.mockResolvedValue(makeRequest());
-      await expect(service.cancelRequest(requestId, outsiderId)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        service.cancelRequest(requestId, outsiderId),
+      ).rejects.toThrow(ForbiddenException);
       expect(requestsRepoMock.remove).not.toHaveBeenCalled();
     });
 

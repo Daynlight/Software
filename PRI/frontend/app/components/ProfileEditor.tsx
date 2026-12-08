@@ -18,6 +18,7 @@ export default function ProfileEditor() {
         indexNumber: user.studentNumber ?? "—",
         email: user.email ?? "—",
         photoUrl: user.photoUrl,
+        studentType: user.studentType ?? null,
         about: "",
         skills: "",
       }}

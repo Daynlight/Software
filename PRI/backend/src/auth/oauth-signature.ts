@@ -26,13 +26,18 @@ export function percentEncode(value: string): string {
 
 function collectOAuthParams(options: OAuthRequestOptions): OAuthParams {
   const params: OAuthParams = {
-    ...options.extraParams,
     oauth_consumer_key: options.consumerKey,
     oauth_nonce: options.nonce,
     oauth_signature_method: SIGNATURE_METHOD,
     oauth_timestamp: options.timestamp,
     oauth_version: OAUTH_VERSION,
   };
+
+  for (const [key, value] of Object.entries(options.extraParams ?? {})) {
+    if (key.startsWith('oauth_')) {
+      params[key] = value;
+    }
+  }
 
   if (options.token) {
     params.oauth_token = options.token;
@@ -56,6 +61,7 @@ export function createSignatureBaseString(
   const queryParameters = Object.fromEntries(url.searchParams.entries());
   const parameters = normalizeParameters({
     ...queryParameters,
+    ...options.extraParams,
     ...collectOAuthParams(options),
   });
 

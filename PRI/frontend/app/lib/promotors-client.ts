@@ -20,6 +20,11 @@ export type Promotor = {
   email: string | null;
 };
 
+export type PromotorCapacity = {
+  maxProjects: number;
+  acceptedProjects: number;
+};
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/promotors${path}`, {
     credentials: "same-origin",
@@ -78,4 +83,18 @@ export function decideRequest(
 
 export function fetchAcceptedRequests(): Promise<PromotorRequest[]> {
   return call<PromotorRequest[]>("/requests?status=ACCEPTED");
+}
+
+export function fetchPromotorCapacity(): Promise<PromotorCapacity> {
+  return call<PromotorCapacity>("/me/capacity");
+}
+
+export function updatePromotorCapacity(
+  maxProjects: number,
+): Promise<PromotorCapacity> {
+  return call<PromotorCapacity>("/me/capacity", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ maxProjects }),
+  });
 }

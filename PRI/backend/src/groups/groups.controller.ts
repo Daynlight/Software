@@ -73,6 +73,20 @@ export class GroupsController {
     return this.groups.update(user, groupId, dto);
   }
 
+  @Post(':groupId/listing')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Opublikuj grupę na giełdzie (tylko lider)' })
+  @ApiOkResponse({ description: 'Grupa opublikowana na giełdzie' })
+  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
+  @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem' })
+  @ApiNotFoundResponse({ description: 'Grupa nie istnieje' })
+  publishListing(
+    @CurrentUser() user: UsosSessionUser,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ): Promise<GroupSummary> {
+    return this.groups.publishListing(user, groupId);
+  }
+
   @Post(':groupId/leave')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Opuść grupę' })
