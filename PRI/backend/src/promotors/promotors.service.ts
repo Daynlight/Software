@@ -124,9 +124,7 @@ export class PromotorsService {
     };
 
     if (groupRecord.promotor_id) {
-      throw new ConflictException(
-        'Grupa ma już przypisanego promotora.',
-      );
+      throw new ConflictException('Grupa ma już przypisanego promotora.');
     }
 
     const leaderId =

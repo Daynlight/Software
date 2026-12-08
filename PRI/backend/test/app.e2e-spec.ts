@@ -2,7 +2,7 @@ import { BadGatewayException, INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as request from 'supertest';
 import { AppModule } from './../src/app.module';
-import { UsosOAuthClient } from './../src/auth/usos-oauth.client';
+import { UsosOAuthClient } from './../src/auth/usos/usos-oauth.client';
 
 describe('Application (e2e)', () => {
   let app: INestApplication;

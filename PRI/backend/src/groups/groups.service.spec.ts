@@ -7,6 +7,7 @@ import {
 import { DataSource, Repository } from 'typeorm';
 import { User, UserRole } from '../database/users/users.entity';
 import { Group } from '../database/groups/groups.entity';
+import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import {
   GroupMember,
   MemberRole,
@@ -16,7 +17,7 @@ import {
   JoinRequestStatus,
 } from '../database/join_requests/join-requests.entity';
 import { databaseEntities } from '../database/data-source';
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import { clearDatabase } from '../../test/db';
 import { GroupsService } from './groups.service';
 import {
@@ -60,6 +61,7 @@ describe('GroupsService', () => {
   let groups: Repository<Group>;
   let members: Repository<GroupMember>;
   let requests: Repository<JoinRequest>;
+  let academicYears: Repository<AcademicYear>;
   let service: GroupsService;
 
   beforeAll(async () => {
@@ -69,6 +71,7 @@ describe('GroupsService', () => {
     groups = dataSource.getRepository(Group);
     members = dataSource.getRepository(GroupMember);
     requests = dataSource.getRepository(JoinRequest);
+    academicYears = dataSource.getRepository(AcademicYear);
   });
 
   afterAll(async () => {
@@ -77,7 +80,13 @@ describe('GroupsService', () => {
 
   beforeEach(async () => {
     await clearDatabase(dataSource);
-    service = new GroupsService(groups, members, requests, dataSource);
+    service = new GroupsService(
+      groups,
+      members,
+      requests,
+      academicYears,
+      dataSource,
+    );
   });
 
   async function createUser(
@@ -197,6 +206,7 @@ describe('GroupsService', () => {
       groups,
       members,
       requests,
+      academicYears,
       failingDataSource,
     );
     const leader = await createUser(1);
@@ -387,19 +397,15 @@ describe('GroupsService', () => {
       expect(result.warnings[0].code).toBe(GroupWarningCode.GROUP_IS_LARGE);
     });
 
-    it('allows a request to a full group with a warning', async () => {
+    it('rejects a request to a full group', async () => {
       const leader = await createUser(1);
       const group = await createGroup(leader);
       await addMembers(group.id, MAX_MEMBERS - 1, 100);
       const applicant = await createUser(2);
 
-      const result = await service.requestToJoin(
-        sessionUser(applicant),
-        group.id,
-      );
-
-      expect(result.warnings[0].code).toBe(GroupWarningCode.GROUP_IS_FULL);
-      expect(result.request.status).toBe(JoinRequestStatus.PENDING);
+      await expect(
+        service.requestToJoin(sessionUser(applicant), group.id),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('rejects duplicate pending requests', async () => {
@@ -469,6 +475,7 @@ describe('GroupsService', () => {
         groups,
         members,
         failingRequests,
+        academicYears,
         dataSource,
       );
 
@@ -604,12 +611,12 @@ describe('GroupsService', () => {
     it('rejects acceptance when the group is full', async () => {
       const leader = await createUser(1);
       const group = await createGroup(leader);
-      await addMembers(group.id, MAX_MEMBERS - 1, 100);
       const applicant = await createUser(2);
       const { request } = await service.requestToJoin(
         sessionUser(applicant),
         group.id,
       );
+      await addMembers(group.id, MAX_MEMBERS - 1, 100);
 
       await expect(
         service.accept(sessionUser(leader), group.id, request.id),

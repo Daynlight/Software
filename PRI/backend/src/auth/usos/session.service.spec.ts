@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { UserRole } from '../database/users/users.entity';
+import { UserRole } from '../../database/users/users.entity';
 import { JwtService } from '@nestjs/jwt';
 import { SessionService } from './session.service';
 import { UsosSessionUser } from './auth.types';

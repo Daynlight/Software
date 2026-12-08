@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddPromotorToUsersRoleEnum1733100000000
-  implements MigrationInterface
-{
+export class AddPromotorToUsersRoleEnum1733100000000 implements MigrationInterface {
   name = 'AddPromotorToUsersRoleEnum1733100000000';
   transaction = false;
 
@@ -118,9 +116,7 @@ export class AddPromotorToUsersRoleEnum1733100000000
       `DROP TYPE IF EXISTS "promotor_requests_status_enum"`,
     );
 
-    await queryRunner.query(
-      `DROP INDEX IF EXISTS "IDX_groups_promotor_id"`,
-    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_groups_promotor_id"`);
     await queryRunner.query(`
       ALTER TABLE "groups"
       DROP CONSTRAINT IF EXISTS "FK_groups_promotor"

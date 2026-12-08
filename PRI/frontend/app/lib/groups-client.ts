@@ -26,6 +26,11 @@ export interface GroupSummary {
   createdAt: string;
   isMember: boolean;
   myRequestStatus: JoinRequestStatus | null;
+  academicMinMembers?: number;
+  academicMaxMembers?: number;
+  groupMaxMembers?: number | null;
+  minUsers?: number;
+  maxUsers?: number;
 }
 
 export interface GroupSearchResponse {

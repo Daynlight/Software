@@ -1,13 +1,22 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe,
-  Patch, Post, Request, UseGuards,
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Request,
+  UseGuards,
 } from '@nestjs/common';
 import { AdminsService } from './admin.service';
 import { AdminJwtAuthGuard } from '../auth/admin/guards';
 import { CreateAdminDto } from './dto/create-admin.dto';
 import { ChangePasswordDto } from './dto/change_password.dto';
 
-@UseGuards(AdminJwtAuthGuard) 
+@UseGuards(AdminJwtAuthGuard)
 @Controller('admin')
 export class AdminController {
   constructor(private admins: AdminsService) {}
@@ -26,18 +35,23 @@ export class AdminController {
   @Post()
   create(@Body() dto: CreateAdminDto) {
     return this.admins.create(dto.email, dto.password, dto.name);
-  } 
-  
+  }
+
   @Delete(':id')
   async remove(@Request() req, @Param('id', ParseUUIDPipe) id: string) {
-    if (id === req.user.id) throw new BadRequestException('You cannot delete yourself');
+    if (id === req.user.id)
+      throw new BadRequestException('You cannot delete yourself');
     await this.admins.remove(id);
     return { success: true };
   }
-  
+
   @Patch('me/password')
   async changePassword(@Request() req, @Body() dto: ChangePasswordDto) {
-    await this.admins.changePassword(req.user.id, dto.currentPassword, dto.newPassword);
+    await this.admins.changePassword(
+      req.user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
     return { success: true };
   }
 
@@ -47,7 +61,8 @@ export class AdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body('isActive') isActive: boolean,
   ) {
-    if (id === req.user.id) throw new BadRequestException('You cannot deactivate yourself');
+    if (id === req.user.id)
+      throw new BadRequestException('You cannot deactivate yourself');
     await this.admins.setActive(id, !!isActive);
     return { success: true };
   }

@@ -3,7 +3,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { UserRole } from '../database/users/users.entity';
+import { UserRole } from '../../database/users/users.entity';
 import { ConfigService } from '@nestjs/config';
 import { Response } from 'express';
 import { AuthController } from './auth.controller';

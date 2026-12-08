@@ -40,7 +40,9 @@ export class CreateAdminRequests1796603400001 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP INDEX IF EXISTS "IDX_admin_requests_user_id_status"`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "IDX_admin_requests_user_id_status"`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "admin_requests"`);
     await queryRunner.query(`DROP TYPE IF EXISTS "admin_requests_status_enum"`);
   }

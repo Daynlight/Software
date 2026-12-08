@@ -32,5 +32,24 @@ export default async function globalSetup(): Promise<void> {
   await AppDataSource.query('DROP SCHEMA public CASCADE');
   await AppDataSource.query('CREATE SCHEMA public');
   await AppDataSource.runMigrations({ transaction: 'each' });
+  await AppDataSource.query(`
+    INSERT INTO academic_years (
+      year, min_users_in_group, max_users_in_group,
+      group_creation_starts_at, project_starts_at,
+      defense_registration_starts_at, defense_starts_at, ends_at, is_active
+    ) VALUES (
+      '2026/27', 1, 6,
+      now() - interval '10 days', now() + interval '20 days',
+      now() + interval '30 days', now() + interval '40 days', NULL, true
+    )
+    ON CONFLICT (year) DO UPDATE SET is_active = true,
+      min_users_in_group = 1,
+      max_users_in_group = 6,
+      group_creation_starts_at = now() - interval '10 days',
+      project_starts_at = now() + interval '20 days',
+      defense_registration_starts_at = now() + interval '30 days',
+      defense_starts_at = now() + interval '40 days',
+      ends_at = NULL
+  `);
   await AppDataSource.destroy();
 }

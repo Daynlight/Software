@@ -76,6 +76,48 @@ describe("GroupMembers", () => {
     expect(screen.queryByText("Promotor")).not.toBeInTheDocument();
   });
 
+
+  it("handles a non-array response and refreshes when refreshKey changes", async () => {
+    getMembersMock.mockResolvedValue({} as never);
+    const { rerender } = render(<GroupMembers groupId="group-1" refreshKey={0} />);
+
+    expect(await screen.findByText("Grupa nie ma jeszcze członków.")).toBeInTheDocument();
+
+    getMembersMock.mockResolvedValue([leader]);
+    rerender(<GroupMembers groupId="group-1" refreshKey={1} />);
+    expect(await screen.findByText("Jan Kowalski")).toBeInTheDocument();
+    expect(getMembersMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders a promotor and a member without user details", async () => {
+    getMembersMock.mockResolvedValue([
+      { ...leader, role: "PROMOTOR" } as never,
+      {
+        ...member,
+        user: null,
+      } as never,
+    ]);
+
+    render(<GroupMembers groupId="group-1" />);
+
+    expect(await screen.findByText("Promotor")).toBeInTheDocument();
+    expect(screen.getByText("Nieznany użytkownik")).toBeInTheDocument();
+    expect(screen.getAllByText("Brak adresu e-mail").length).toBeGreaterThan(0);
+  });
+
+
+  it("handles a non-array retry response", async () => {
+    getMembersMock
+      .mockRejectedValueOnce(new Error("Brak sieci"))
+      .mockResolvedValueOnce({} as never);
+    render(<GroupMembers groupId="group-1" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Brak sieci");
+    fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+
+    expect(await screen.findByText("Grupa nie ma jeszcze członków.")).toBeInTheDocument();
+  });
+
   it("shows an empty state", async () => {
     getMembersMock.mockResolvedValue([]);
 

@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { User, UserRole } from './users.entity';
 
 export interface UsosUserData {
@@ -35,7 +35,9 @@ export class UsersService {
       existing.last_name = data.lastName;
       existing.student_number = data.studentNumber;
       existing.email = data.email;
-      existing.role = data.role;
+      if (existing.role !== UserRole.PROMOTOR) {
+        existing.role = data.role;
+      }
       return this.usersRepository.save(existing);
     }
 
@@ -68,11 +70,139 @@ export class UsersService {
     if (search?.trim()) {
       const term = `%${search.trim().toLowerCase()}%`;
       qb.andWhere(
-        '(LOWER(user.first_name) LIKE :term OR LOWER(user.last_name) LIKE :term OR LOWER(COALESCE(user.email, \'\')) LIKE :term)',
+        "(LOWER(user.first_name) LIKE :term OR LOWER(user.last_name) LIKE :term OR LOWER(COALESCE(user.email, '')) LIKE :term)",
         { term },
       );
     }
 
     return qb.getMany();
   }
+  async searchForAdmin(query: AdminUserSearchQuery): Promise<AdminUserPage> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const qb = this.usersRepository.createQueryBuilder('user');
+
+    if (query.search?.trim()) {
+      const term = `%${query.search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        "(LOWER(user.first_name) LIKE :term OR LOWER(user.last_name) LIKE :term OR LOWER(COALESCE(user.email, '')) LIKE :term OR LOWER(COALESCE(user.student_number, '')) LIKE :term OR CAST(user.usos_id AS TEXT) LIKE :term)",
+        { term },
+      );
+    }
+
+    if (query.role) {
+      qb.andWhere('user.role = :role', { role: query.role });
+    }
+
+    const [users, total] = await qb
+      .orderBy('user.last_name', 'ASC')
+      .addOrderBy('user.first_name', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      items: users.map(toAdminUser),
+      page,
+      limit,
+      total,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    };
+  }
+
+  async setPromotor(id: string, enabled: boolean): Promise<AdminUserView> {
+    const user = await this.findById(id);
+    if (!user) throw new NotFoundException('User not found');
+
+    if (enabled && user.role !== UserRole.PROMOTOR) {
+      user.previous_role = user.role;
+      user.role = UserRole.PROMOTOR;
+      await this.usersRepository.save(user);
+    } else if (!enabled && user.role === UserRole.PROMOTOR) {
+      user.role =
+        user.previous_role && user.previous_role !== UserRole.PROMOTOR
+          ? user.previous_role
+          : user.student_number
+            ? UserRole.STUDENT
+            : UserRole.OTHER;
+      user.previous_role = null;
+      await this.usersRepository.save(user);
+    }
+
+    return toAdminUser(user);
+  }
+
+  async setPromotorForMany(
+    ids: string[],
+    enabled: boolean,
+  ): Promise<AdminUserView[]> {
+    const uniqueIds = [...new Set(ids)];
+
+    return this.usersRepository.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(User);
+      const users = await repo.find({ where: { id: In(uniqueIds) } });
+
+      if (users.length !== uniqueIds.length) {
+        throw new NotFoundException('One or more users were not found');
+      }
+
+      for (const user of users) {
+        if (enabled && user.role !== UserRole.PROMOTOR) {
+          user.previous_role = user.role;
+          user.role = UserRole.PROMOTOR;
+        } else if (!enabled && user.role === UserRole.PROMOTOR) {
+          user.role =
+            user.previous_role && user.previous_role !== UserRole.PROMOTOR
+              ? user.previous_role
+              : user.student_number
+                ? UserRole.STUDENT
+                : UserRole.OTHER;
+          user.previous_role = null;
+        }
+      }
+
+      await repo.save(users);
+
+      return users.map(toAdminUser);
+    });
+  }
+}
+
+export interface AdminUserSearchQuery {
+  search?: string;
+  role?: UserRole;
+  page?: number;
+  limit?: number;
+}
+
+export interface AdminUserView {
+  id: string;
+  usosId: number;
+  firstName: string;
+  lastName: string;
+  studentNumber: string | null;
+  email: string | null;
+  role: UserRole;
+  previousRole: UserRole | null;
+}
+
+export interface AdminUserPage {
+  items: AdminUserView[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+function toAdminUser(user: User): AdminUserView {
+  return {
+    id: user.id,
+    usosId: user.usos_id,
+    firstName: user.first_name,
+    lastName: user.last_name,
+    studentNumber: user.student_number,
+    email: user.email,
+    role: user.role,
+    previousRole: user.previous_role,
+  };
 }

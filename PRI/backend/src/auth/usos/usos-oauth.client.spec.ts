@@ -1,7 +1,7 @@
 import { BadGatewayException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UsosOAuthClient } from './usos-oauth.client';
-import { UserRole } from '../database/users/users.entity';
+import { UserRole } from '../../database/users/users.entity';
 
 const configuration: Record<string, string> = {
   'usos.baseUrl': 'https://usosapps.amu.edu.pl',

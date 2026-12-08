@@ -1,5 +1,5 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
-import { UserRole } from '../database/users/users.entity';
+import { UserRole } from '../../database/users/users.entity';
 import { SessionGuard } from './session.guard';
 import { SESSION_COOKIE } from './auth.constants';
 import { UsosSessionUser } from './auth.types';

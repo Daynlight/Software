@@ -4,9 +4,9 @@ import * as cookieParser from 'cookie-parser';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../app.module';
-import { SessionService } from '../auth/session.service';
+import { SessionService } from '../auth/usos/session.service';
 import { User, UserRole } from '../database/users/users.entity';
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import { clearDatabase } from '../../test/db';
 
 describe('Groups API', () => {

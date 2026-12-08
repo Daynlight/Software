@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { GroupSummary, updateGroup } from "../../lib/groups-client";
 import {
   GroupFieldErrors,
@@ -11,10 +11,8 @@ const field =
   "w-full rounded-[2px] border border-field bg-white px-4 py-3 text-base leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const label = "mb-1 block text-sm font-medium leading-6";
 
-type GroupSummaryWithLimits = GroupSummary & {
-  minMembers?: number;
-  minUsers?: number;
-  maxUsers?: number;
+type ExtendedGroupFieldErrors = GroupFieldErrors & {
+  maxMembers?: string;
 };
 
 export default function GroupEditForm({
@@ -22,41 +20,89 @@ export default function GroupEditForm({
   onCancel,
   onUpdated,
 }: {
-  group: GroupSummaryWithLimits;
+  group: GroupSummary;
   onCancel: () => void;
   onUpdated: (group: GroupSummary) => void;
 }) {
+  const academicMin = group.academicMinMembers ?? 1;
+  const academicMax = group.academicMaxMembers ?? group.maxMembers;
+  const minAllowedCap = Math.max(1, academicMin, group.memberCount);
+
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description);
-  const [errors, setErrors] = useState<GroupFieldErrors>({});
+  const [maxMembers, setMaxMembers] = useState<string>(
+    String(group.maxMembers),
+  );
+  const [errors, setErrors] = useState<ExtendedGroupFieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
   const nameRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const maxMembersRef = useRef<HTMLInputElement>(null);
 
-  const minUsers = group.minMembers ?? group.minUsers ?? 1;
-  const maxUsers = group.maxMembers ?? group.maxUsers ?? null;
+  function validateCap(rawValue: string): { value: number; error?: string } {
+    const trimmed = rawValue.trim();
+    if (!trimmed) {
+      return {
+        value: Number.NaN,
+        error: "Podaj maksymalną liczbę członków grupy.",
+      };
+    }
 
-  useEffect(() => {
-    setName(group.name);
-    setDescription(group.description);
-    setErrors({});
-    setServerError(null);
-  }, [group.id, group.name, group.description]);
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed)) {
+      return {
+        value: Number.NaN,
+        error: "Limit członków musi być liczbą całkowitą.",
+      };
+    }
+
+    if (parsed < group.memberCount) {
+      return {
+        value: parsed,
+        error: `Limit nie może być mniejszy niż obecna liczba członków (${group.memberCount}).`,
+      };
+    }
+
+    if (parsed < academicMin) {
+      return {
+        value: parsed,
+        error: `Limit nie może być mniejszy niż minimum roku akademickiego (${academicMin}).`,
+      };
+    }
+
+    if (parsed > academicMax) {
+      return {
+        value: parsed,
+        error: `Limit nie może przekraczać maksimum roku akademickiego (${academicMax}).`,
+      };
+    }
+
+    return { value: parsed };
+  }
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
-    const nextErrors = validateGroupFields(name, description);
+    const fieldErrors = validateGroupFields(name, description);
+    const capCheck = validateCap(maxMembers);
+    const nextErrors: ExtendedGroupFieldErrors = {
+      ...fieldErrors,
+      ...(capCheck.error ? { maxMembers: capCheck.error } : {}),
+    };
+
     setErrors(nextErrors);
     setServerError(null);
 
     if (Object.keys(nextErrors).length > 0) {
       if (nextErrors.name) {
         nameRef.current?.focus();
-      } else {
+      } else if (nextErrors.description) {
         descriptionRef.current?.focus();
+      } else if (nextErrors.maxMembers) {
+        maxMembersRef.current?.focus();
       }
       return;
     }
@@ -64,12 +110,26 @@ export default function GroupEditForm({
     setSubmitting(true);
 
     try {
-      onUpdated(
-        await updateGroup(group.id, {
-          name: name.trim(),
-          description: description.trim(),
-        }),
-      );
+      // Wartość równa maksimum roku akademickiego = brak własnego limitu,
+      // dzięki czemu grupa dziedziczy późniejsze zmiany roku.
+      // Jeśli grupa nie miała własnego limitu i nic nie zmieniono, nie wysyłamy pola.
+      const capUnchanged = capCheck.value === group.maxMembers;
+      const nextCap = capCheck.value === academicMax ? null : capCheck.value;
+
+      const payload: {
+        name: string;
+        description: string;
+        maxMembers?: number | null;
+      } = {
+        name: name.trim(),
+        description: description.trim(),
+      };
+
+      if (!capUnchanged) {
+        payload.maxMembers = nextCap;
+      }
+
+      onUpdated(await updateGroup(group.id, payload));
       setSubmitting(false);
     } catch (cause) {
       setServerError(
@@ -90,12 +150,13 @@ export default function GroupEditForm({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>
-          Liczebność grupy: {group.memberCount}
-          {maxUsers !== null ? ` / ${maxUsers}` : ""}
+          Liczebność grupy: {group.memberCount} / {group.maxMembers}
+          {group.groupMaxMembers != null
+            ? ` (limit grupy: ${group.groupMaxMembers})`
+            : ""}
         </span>
         <span>
-          Limit roku akademickiego: min. {minUsers}
-          {maxUsers !== null ? `, maks. ${maxUsers}` : ""}
+          Limit roku akademickiego: min. {academicMin}, maks. {academicMax}
         </span>
       </div>
 
@@ -124,8 +185,53 @@ export default function GroupEditForm({
           className={field}
         />
         {errors.name && (
-          <p id="edit-group-name-error" role="alert" className="mt-1 text-sm text-danger">
+          <p
+            id="edit-group-name-error"
+            role="alert"
+            className="mt-1 text-sm text-danger"
+          >
             {errors.name}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <div className="mb-1 flex items-baseline justify-between gap-4">
+          <label htmlFor="edit-group-max-members" className={label}>
+            Maksymalna liczba członków grupy
+          </label>
+          <span className="text-xs text-muted">
+            {minAllowedCap}–{academicMax}
+          </span>
+        </div>
+        <input
+          ref={maxMembersRef}
+          id="edit-group-max-members"
+          name="maxMembers"
+          type="number"
+          inputMode="numeric"
+          min={minAllowedCap}
+          max={academicMax}
+          step={1}
+          value={maxMembers}
+          aria-invalid={Boolean(errors.maxMembers)}
+          aria-describedby={
+            errors.maxMembers ? "edit-group-max-members-error" : undefined
+          }
+          onChange={(event) => {
+            setMaxMembers(event.target.value);
+            setServerError(null);
+            setErrors((current) => ({ ...current, maxMembers: undefined }));
+          }}
+          className={field}
+        />
+        {errors.maxMembers && (
+          <p
+            id="edit-group-max-members-error"
+            role="alert"
+            className="mt-1 text-sm text-danger"
+          >
+            {errors.maxMembers}
           </p>
         )}
       </div>
@@ -135,9 +241,7 @@ export default function GroupEditForm({
           <label htmlFor="edit-group-description" className={label}>
             Opis projektu
           </label>
-          <span className="text-xs text-muted">
-            {description.length}/2000
-          </span>
+          <span className="text-xs text-muted">{description.length}/2000</span>
         </div>
         <textarea
           ref={descriptionRef}
@@ -169,7 +273,10 @@ export default function GroupEditForm({
       </div>
 
       {serverError && (
-        <p role="alert" className="border-l-2 border-danger pl-3 text-sm text-danger">
+        <p
+          role="alert"
+          className="border-l-2 border-danger pl-3 text-sm text-danger"
+        >
           {serverError}
         </p>
       )}

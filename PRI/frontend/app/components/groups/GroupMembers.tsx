@@ -24,9 +24,6 @@ export default function GroupMembers({
   useEffect(() => {
     let active = true;
 
-    setLoading(true);
-    setError(null);
-
     void fetchMembers()
       .then((items) => {
         if (active) {

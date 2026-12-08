@@ -1,8 +1,22 @@
-import {Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AcademicYear } from '../database/academic_year/academic_year.entity';
-import { AdminLocalAuthGuard } from '../auth/admin/guards'; 
+import { AdminLocalAuthGuard } from '../auth/admin/guards';
 
-import { AcademicYearService, CreateAcademicYearInput, UpdateAcademicYearInput } from './academic_year.service';
+import {
+  AcademicYearService,
+  CreateAcademicYearInput,
+  UpdateAcademicYearInput,
+} from './academic_year.service';
 
 @Controller('academic-years')
 export class AcademicYearController {

@@ -31,7 +31,8 @@ export default (): AppConfiguration => ({
   cookiesSecure: process.env.NODE_ENV === 'production',
   sessionSecret: process.env.SESSION_SECRET,
   sessionTtlSeconds: Number(process.env.SESSION_TTL_SECONDS ?? 86400),
-  masterKey: process.env.NODE_ENV === 'production' ? '' : process.env.MASTER_KEY,
+  masterKey:
+    process.env.NODE_ENV === 'production' ? '' : process.env.MASTER_KEY,
   database: {
     host: process.env.DB_HOST ?? '127.0.0.1',
     port: Number(process.env.DB_PORT ?? 5432),
