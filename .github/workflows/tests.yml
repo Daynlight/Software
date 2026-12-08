@@ -10,21 +10,6 @@ jobs:
       matrix:
         node-version: [20.x]
 
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: root
-          POSTGRES_PASSWORD: hello_password
-          POSTGRES_DB: pri_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U root -d pri_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
@@ -35,6 +20,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start Postgres
+        run: docker compose -f PRI/docker-compose-test.yaml up -d --wait
 
       - name: Set up Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
@@ -59,3 +47,7 @@ jobs:
 
       - name: Run backend HTTP e2e tests
         run: npm run test:http --prefix PRI/backend
+
+      - name: Show Postgres logs on failure
+        if: failure()
+        run: docker compose -f PRI/docker-compose-test.yaml logs postgres
