@@ -1,5 +1,7 @@
 import { AdminApiError, getAdminToken, logoutAdmin } from "./admin-client";
 
+const BASE = "/api/admin/academic-years";
+
 export type AcademicYearSettings = {
   min_users_in_group: number;
   max_users_in_group: number;
@@ -12,7 +14,7 @@ export type AcademicYearSettings = {
 };
 
 function yearUrl(year: string) {
-  return `/api/academic-years/${encodeURIComponent(encodeURIComponent(year))}`;
+  return `${BASE}/${encodeURIComponent(encodeURIComponent(year))}`;
 }
 
 async function send(url: string, method: string, body?: unknown) {
@@ -45,7 +47,7 @@ export async function fetchAcademicYear(
 }
 
 export function createAcademicYear(year: string, data: AcademicYearSettings) {
-  return send("/api/academic-years", "POST", { year, ...data });
+  return send(BASE, "POST", { year, ...data });
 }
 
 export function updateAcademicYear(year: string, data: AcademicYearSettings) {
