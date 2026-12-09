@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsosAuthModule } from '../auth/usos/auth.module';
 import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import { UserDBModule } from '../database/users/users.module';
-import { AcademicYearController } from './academic_year.controller';
+import { AcademicYearController, AdminAcademicYearController } from './academic_year.controller';
 import { AcademicYearService } from './academic_year.service';
 
 @Module({
@@ -12,7 +12,7 @@ import { AcademicYearService } from './academic_year.service';
     UserDBModule,
     TypeOrmModule.forFeature([AcademicYear]),
   ],
-  controllers: [AcademicYearController],
+  controllers: [AcademicYearController, AdminAcademicYearController],
   providers: [AcademicYearService],
   exports: [AcademicYearService],
 })
