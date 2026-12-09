@@ -6,6 +6,7 @@ import {
   fetchAcceptedRequests,
   PromotorRequest,
 } from "../../lib/promotors-client";
+import PromotorCapacitySettings from "./PromotorCapacitySettings";
 import PromotorGroupPreview from "./PromotorGroupPreview";
 
 export default function PromotorProjects() {
@@ -38,6 +39,8 @@ export default function PromotorProjects() {
       <h1 className="font-serif text-[32px] leading-[48px] lg:text-[40px]">
         Prowadzone projekty inżynierskie
       </h1>
+
+      <PromotorCapacitySettings />
 
       {status === "loading" && (
         <p role="status" className="mt-4 text-muted">

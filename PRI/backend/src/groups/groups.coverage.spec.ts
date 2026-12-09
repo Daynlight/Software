@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { User, UserRole } from '../database/users/users.entity';
 import { Group } from '../database/groups/groups.entity';
@@ -387,7 +391,10 @@ describe('GroupsService coverage edge cases', () => {
     const leader = await user(1);
     const promotor = await user(2, UserRole.PROMOTOR);
     const group = await createGroup(leader);
-    await groups.update({ id: group.id }, { promotor_id: promotor.id });
+    await groups.update(
+      { id: group.id },
+      { promotor_id: promotor.id, is_listed: true },
+    );
 
     const result = await service.search(session(promotor), {
       page: 1,
@@ -412,113 +419,53 @@ describe('GroupsService coverage edge cases', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('handles a group disappearing inside update and accept transactions', async () => {
+  it('handles a missing group after publishing', async () => {
     const leader = await user(1);
     const group = await createGroup(leader);
-    const transaction = jest.fn(async (callback: (manager: never) => unknown) =>
-      callback({
-        getRepository: () => ({
-          createQueryBuilder: () => ({
-            setLock: () => ({ where: () => ({ getOne: async () => null }) }),
-          }),
-        }),
-      } as never),
-    );
-    const fakeService = new GroupsService(
-      groups,
-      members,
-      requests,
-      academicYears,
-      { transaction } as never,
-    );
-
-    await expect(
-      fakeService.update(session(leader), group.id, { name: 'Nowa' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    await expect(
-      fakeService.accept(
-        session(leader),
-        group.id,
-        '00000000-0000-0000-0000-000000000001',
-      ),
-    ).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('rejects accept and reject when the target user no longer exists', async () => {
-    const leader = await user(1);
-    const group = await createGroup(leader);
-    const request = {
-      id: '00000000-0000-0000-0000-000000000001',
+    const membership = await members.findOneByOrFail({
       group_id: group.id,
-      promotor_id: leader.id,
-      user_id: '00000000-0000-0000-0000-000000000002',
-      status: 'PENDING',
-    };
-    const requestQuery = {
-      setLock: () => ({
-        where: () => ({ andWhere: () => ({ getOne: async () => request }) }),
-      }),
-      // accept uses only where().getOne while reject uses where().andWhere().getOne
-    };
-    const builder = {
-      setLock: () => ({
-        where: () => ({
-          getOne: async () => request,
-          andWhere: () => ({ getOne: async () => request }),
-        }),
-      }),
-    };
-    void requestQuery;
+      user_id: leader.id,
+    });
     const manager = {
-      getRepository: () => ({ createQueryBuilder: () => builder }),
-      findOne: jest.fn(async (entity: unknown) => {
-        if (entity === Group) {
-          return {
-            id: group.id,
-            member_count: 1,
-            max_members: null,
-            promotor_id: null,
-          };
-        }
-        if (entity === User) return null;
-        return null;
-      }),
-      create: (_entity: unknown, data: unknown) => data,
-      save: async (first: unknown, second?: unknown) => second ?? first,
-      update: async () => undefined,
-      createQueryBuilder: () => ({
-        delete: () => ({
-          from: () => ({
-            where: () => ({
-              andWhere: () => ({
-                andWhere: () => ({ execute: async () => ({ affected: 0 }) }),
-              }),
-            }),
-          }),
+      getRepository: () => ({
+        createQueryBuilder: () => ({
+          setLock: () => ({ where: () => ({ getOne: async () => group }) }),
         }),
       }),
+      findOne: jest.fn(async (entity: unknown) =>
+        entity === GroupMember ? membership : null,
+      ),
+      save: async (value: unknown) => value,
     };
-    const fakeService = new GroupsService(
-      groups,
-      members,
-      requests,
-      academicYears,
-      {
-        transaction: async (callback: (m: never) => unknown) =>
-          callback(manager as never),
-      } as never,
-    );
+    const fake = new GroupsService(groups, members, requests, academicYears, {
+      transaction: async (cb: (m: never) => unknown) => cb(manager as never),
+    } as never);
 
     await expect(
-      fakeService.accept(session(leader), group.id, request.id),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    request.status = 'PENDING';
-    await expect(
-      fakeService.reject(session(leader), group.id, request.id),
+      fake.publishListing(session(leader), group.id),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('uses default warning limits and fallback leader/group dates', async () => {
+  it('rethrows unique constraint violations', () => {
+    const error = new QueryFailedError('q', [], { code: '23505' } as never);
+
+    expect(() =>
+      (
+        service as never as {
+          rethrowUnique: (cause: unknown, message: string) => void;
+        }
+      ).rethrowUnique(error, 'duplikat'),
+    ).toThrow(ConflictException);
+    expect(() =>
+      (
+        service as never as {
+          rethrowUnique: (cause: unknown, message: string) => void;
+        }
+      ).rethrowUnique(new Error('other'), 'x'),
+    ).not.toThrow();
+  });
+
+  it('uses warning defaults and updates without a leader record', async () => {
     const leader = await user(1);
     const group = await createGroup(leader);
     const active = await academicYears.findOneByOrFail({ is_active: true });
@@ -541,13 +488,18 @@ describe('GroupsService coverage edge cases', () => {
     ).buildRequestWarnings(0, limits);
     expect(warnings.length).toBeGreaterThan(0);
 
+    const membership = await members.findOneByOrFail({
+      group_id: group.id,
+      user_id: leader.id,
+    });
     const updateManager = {
       getRepository: () => ({
         createQueryBuilder: () => ({
           setLock: () => ({ where: () => ({ getOne: async () => group }) }),
         }),
       }),
-      findOne: async () => null,
+      findOne: async (entity: unknown) =>
+        entity === GroupMember ? membership : null,
       save: async (value: unknown) => value,
     };
     const updateService = new GroupsService(
@@ -556,15 +508,24 @@ describe('GroupsService coverage edge cases', () => {
       requests,
       academicYears,
       {
+        manager: {
+          findOne: async (entity: unknown) =>
+            entity === GroupMember ? membership : null,
+        },
         transaction: async (cb: (m: never) => unknown) =>
           cb(updateManager as never),
       } as never,
     );
+
     await expect(
       updateService.update(session(leader), group.id, { name: 'Nowa' }),
     ).resolves.toMatchObject({ leader: { id: leader.id } });
+  });
 
+  it('uses the group creation date for a legacy promotor row', async () => {
+    const leader = await user(1);
     const promotor = await user(2, UserRole.PROMOTOR);
+    const group = await createGroup(leader);
     await groups.update({ id: group.id }, { promotor_id: promotor.id });
     const fakeGroups = {
       findOne: async () => ({
@@ -573,14 +534,15 @@ describe('GroupsService coverage edge cases', () => {
         updated_at: null,
       }),
     } as never;
-    const dateService = new GroupsService(
+    const fakeService = new GroupsService(
       fakeGroups,
       members,
       requests,
       academicYears,
       dataSource,
     );
-    const roster = await dateService.members(session(leader), group.id);
+
+    const roster = await fakeService.members(session(leader), group.id);
     expect(roster.some((row) => row.user.id === promotor.id)).toBe(true);
   });
 

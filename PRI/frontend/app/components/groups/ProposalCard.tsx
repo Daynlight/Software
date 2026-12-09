@@ -246,7 +246,7 @@ export default function ProposalCard({
                 Ładowanie promotorów…
               </p>
             ) : promotors.length === 0 ? (
-              !error && <p className="leading-10">Brak promotorów w systemie.</p>
+              !error && <p className="leading-10">Brak dostępnych promotorów.</p>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <select

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
-import { User, UserRole } from './users.entity';
+import { In, IsNull, Repository } from 'typeorm';
+import { StudentType, User, UserRole } from './users.entity';
 
 export interface UsosUserData {
   usosId: number;
@@ -64,6 +64,9 @@ export class UsersService {
     const qb = this.usersRepository
       .createQueryBuilder('user')
       .where('user.role = :role', { role: UserRole.PROMOTOR })
+      .andWhere(
+        'user.max_projects > (SELECT COUNT(*) FROM groups project WHERE project.promotor_id = user.id)',
+      )
       .orderBy('user.last_name', 'ASC')
       .addOrderBy('user.first_name', 'ASC');
 
@@ -77,6 +80,36 @@ export class UsersService {
 
     return qb.getMany();
   }
+
+  async updateMaxProjects(
+    userId: string,
+    maxProjects: number,
+  ): Promise<User | null> {
+    const user = await this.findById(userId);
+    if (!user) {
+      return null;
+    }
+
+    user.max_projects = maxProjects;
+    return this.usersRepository.save(user);
+  }
+
+  async setStudentTypeIfUnset(
+    userId: string,
+    studentType: StudentType,
+  ): Promise<boolean> {
+    const result = await this.usersRepository.update(
+      {
+        id: userId,
+        role: UserRole.STUDENT,
+        student_type: IsNull(),
+      },
+      { student_type: studentType },
+    );
+
+    return result.affected === 1;
+  }
+
   async searchForAdmin(query: AdminUserSearchQuery): Promise<AdminUserPage> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;

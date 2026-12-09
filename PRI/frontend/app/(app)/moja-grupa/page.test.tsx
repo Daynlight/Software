@@ -1,8 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { GroupSummary } from "../../lib/groups-client";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  GroupSummary,
+  publishGroupListing,
+} from "../../lib/groups-client";
 import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
 import MyGroupPage from "./page";
+
+jest.mock("../../lib/groups-client", () => ({
+  publishGroupListing: jest.fn(),
+}));
 
 jest.mock("../../lib/use-session-user", () => ({
   useSessionUser: jest.fn(),
@@ -68,6 +75,9 @@ const useSessionUserMock = useSessionUser as jest.MockedFunction<
   typeof useSessionUser
 >;
 const useMyGroupMock = useMyGroup as jest.MockedFunction<typeof useMyGroup>;
+const publishGroupListingMock = publishGroupListing as jest.MockedFunction<
+  typeof publishGroupListing
+>;
 
 const user = {
   id: "leader-1",
@@ -83,6 +93,8 @@ const group: GroupSummary = {
   id: "group-1",
   name: "Zespół A",
   description: "Opis projektu",
+  isListed: false,
+  isLocked: false,
   leader: { id: "leader-1", firstName: "Jan", lastName: "Kowalski" },
   memberCount: 2,
   maxMembers: 6,
@@ -108,6 +120,7 @@ function state(overrides: Partial<ReturnType<typeof useMyGroup>> = {}) {
 beforeEach(() => {
   useSessionUserMock.mockReset();
   useMyGroupMock.mockReset();
+  publishGroupListingMock.mockReset();
   useSessionUserMock.mockReturnValue(user);
   useMyGroupMock.mockReturnValue(state());
 });
@@ -210,6 +223,43 @@ describe("MyGroupPage", () => {
     expect(screen.queryByRole("button", { name: "save-edit" })).not.toBeInTheDocument();
   });
 
+  it("shows a fallback when publishing fails", async () => {
+    useMyGroupMock.mockReturnValue(state());
+    publishGroupListingMock.mockRejectedValueOnce("boom");
+
+    render(<MyGroupPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Opublikuj na giełdzie" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nie udało się opublikować grupy. Spróbuj ponownie.",
+    );
+  });
+
+  it("shows a backend error when publishing fails", async () => {
+    useMyGroupMock.mockReturnValue(state());
+    publishGroupListingMock.mockRejectedValueOnce(new Error("Brak sieci"));
+
+    render(<MyGroupPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Opublikuj na giełdzie" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Brak sieci");
+  });
+
+  it("allows the leader to publish an unlisted group", async () => {
+    const refresh = jest.fn();
+    useMyGroupMock.mockReturnValue(state({ refresh }));
+    publishGroupListingMock.mockResolvedValue({
+      ...group,
+      isListed: true,
+    });
+
+    render(<MyGroupPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Opublikuj na giełdzie" }));
+
+    expect(publishGroupListingMock).toHaveBeenCalledWith("group-1");
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
   it("shows the member view without the inbox", () => {
     useMyGroupMock.mockReturnValue(
       state({
@@ -258,5 +308,27 @@ describe("MyGroupPage", () => {
     render(<MyGroupPage />);
 
     expect(screen.getByText("komplet")).toBeInTheDocument();
+  });
+
+  it("shows a locked group without edit, leave, or join-request controls", () => {
+    useMyGroupMock.mockReturnValue(
+      state({ group: { ...group, isLocked: true, isListed: true } }),
+    );
+
+    render(<MyGroupPage />);
+
+    expect(
+      screen.getByText("Grupa zamknięta — przypisano promotora"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edytuj dane" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("leave:true")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Grupa jest zablokowana. Oczekujące prośby zostały anulowane.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /inbox/ })).not.toBeInTheDocument();
   });
 });

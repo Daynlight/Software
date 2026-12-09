@@ -12,6 +12,8 @@ export interface GroupSummary {
   id: string;
   name: string;
   description: string;
+  isListed: boolean;
+  isLocked: boolean;
   leader: GroupLeader;
   memberCount: number;
   maxMembers: number;

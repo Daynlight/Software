@@ -1,8 +1,12 @@
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { UsosSessionUser } from './auth.types';
-import { UserRole } from '../../database/users/users.entity';
+import { StudentType, UserRole } from '../../database/users/users.entity';
 
 const dbUser = {
   id: '550e8400-e29b-41d4-a716-446655440000',
@@ -12,6 +16,7 @@ const dbUser = {
   student_number: '123456',
   email: 'jan.kowalski@example.edu.pl',
   role: UserRole.STUDENT,
+  student_type: null,
 };
 
 const usosUser: UsosSessionUser = {
@@ -23,6 +28,7 @@ const usosUser: UsosSessionUser = {
   email: 'jan.kowalski@example.edu.pl',
   photoUrl: 'https://example.com/photo.jpg',
   role: UserRole.STUDENT,
+  studentType: null,
 };
 
 const sessionUser: UsosSessionUser = {
@@ -49,6 +55,8 @@ function createService() {
   const sessions = { issue: jest.fn().mockResolvedValue('session-token') };
   const users = {
     upsertFromUsos: jest.fn().mockResolvedValue(dbUser),
+    findById: jest.fn().mockResolvedValue(dbUser),
+    setStudentTypeIfUnset: jest.fn(),
   };
   const config = {
     get: jest.fn().mockReturnValue('https://usosapps.amu.edu.pl'),
@@ -176,6 +184,92 @@ describe('AuthService', () => {
       await expect(
         service.complete('sealed-handshake', 'verifier'),
       ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    describe('current user and student type', () => {
+      it('returns the saved student type with current profile data', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue({
+          ...dbUser,
+          student_type: StudentType.ZAOCZNY,
+        });
+
+        await expect(service.getCurrentUser(sessionUser)).resolves.toEqual({
+          ...sessionUser,
+          studentType: StudentType.ZAOCZNY,
+        });
+      });
+
+      it('rejects missing users for current profile and student type', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue(null);
+
+        await expect(
+          service.getCurrentUser(sessionUser),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+        await expect(
+          service.selectStudentType(dbUser.id, StudentType.DZIENNY),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+      });
+
+      it('returns a null student type when none was selected', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue({ ...dbUser, student_type: null });
+
+        await expect(
+          service.getCurrentUser(sessionUser),
+        ).resolves.toMatchObject({
+          studentType: null,
+        });
+      });
+
+      it('saves the student type only once', async () => {
+        const { service, users } = createService();
+        users.setStudentTypeIfUnset.mockResolvedValue(true);
+
+        await expect(
+          service.selectStudentType(dbUser.id, StudentType.DZIENNY),
+        ).resolves.toBe(StudentType.DZIENNY);
+        expect(users.setStudentTypeIfUnset).toHaveBeenCalledWith(
+          dbUser.id,
+          StudentType.DZIENNY,
+        );
+      });
+
+      it('does not allow changing an already selected student type', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue({
+          ...dbUser,
+          student_type: StudentType.DZIENNY,
+        });
+
+        await expect(
+          service.selectStudentType(dbUser.id, StudentType.ZAOCZNY),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(users.setStudentTypeIfUnset).not.toHaveBeenCalled();
+      });
+
+      it('does not allow non-students to choose a study mode', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue({
+          ...dbUser,
+          role: UserRole.PROMOTOR,
+        });
+
+        await expect(
+          service.selectStudentType(dbUser.id, StudentType.DZIENNY),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(users.setStudentTypeIfUnset).not.toHaveBeenCalled();
+      });
+
+      it('rejects a concurrent second choice', async () => {
+        const { service, users } = createService();
+        users.setStudentTypeIfUnset.mockResolvedValue(false);
+
+        await expect(
+          service.selectStudentType(dbUser.id, StudentType.DZIENNY),
+        ).rejects.toBeInstanceOf(ConflictException);
+      });
     });
   });
 });

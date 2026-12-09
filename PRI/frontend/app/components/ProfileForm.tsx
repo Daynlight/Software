@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import UserPhoto from "./UserPhoto";
 import { useState } from "react";
 import { saveProfile } from "../lib/profile-client";
+import { StudentType } from "../lib/session-client";
 
 export type ProfileFormUser = {
   firstName: string;
@@ -12,6 +13,7 @@ export type ProfileFormUser = {
   indexNumber: string;
   email: string | null;
   photoUrl: string | null;
+  studentType?: StudentType | null;
   about: string;
   skills: string;
 };
@@ -23,13 +25,24 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
   const router = useRouter();
   const [about, setAbout] = useState(user.about);
   const [skills, setSkills] = useState(user.skills);
-    const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
 
   const readOnly = [
     { label: "Imię", value: user.firstName },
     { label: "Nazwisko", value: user.lastName },
     { label: "Numer albumu", value: user.indexNumber },
     { label: "E-mail", value: user.email ?? "Brak danych" },
+    ...(user.studentType
+      ? [
+          {
+            label: "Tryb studiów",
+            value:
+              user.studentType === "DZIENNY"
+                ? "Student dzienny"
+                : "Student zaoczny",
+          },
+        ]
+      : []),
   ];
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -63,7 +76,10 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
 
         <div className="flex flex-col gap-4">
           <div>
-            <label htmlFor="about" className="mb-1 block text-sm leading-6 text-muted">
+            <label
+              htmlFor="about"
+              className="mb-1 block text-sm leading-6 text-muted"
+            >
               O mnie
             </label>
             <textarea
@@ -81,7 +97,10 @@ export default function ProfileForm({ user }: { user: ProfileFormUser }) {
           </div>
 
           <div>
-            <label htmlFor="skills" className="mb-1 block text-sm leading-6 text-muted">
+            <label
+              htmlFor="skills"
+              className="mb-1 block text-sm leading-6 text-muted"
+            >
               Umiejętności
             </label>
             <textarea

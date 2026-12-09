@@ -1,9 +1,9 @@
+import { StudentType, UserRole } from '../../database/users/users.entity';
+
 export interface UsosToken {
   token: string;
   secret: string;
 }
-
-import { UserRole } from '../../database/users/users.entity';
 
 export type UsosHandshake = UsosToken;
 
@@ -16,6 +16,7 @@ export interface UsosSessionUser {
   email: string | null;
   photoUrl: string | null;
   role: UserRole;
+  studentType?: StudentType | null;
 }
 
 export interface UsosProfile {

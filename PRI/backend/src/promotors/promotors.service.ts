@@ -9,12 +9,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Group } from '../database/groups/groups.entity';
 import {
+  JoinRequest,
+  JoinRequestStatus,
+} from '../database/join_requests/join-requests.entity';
+import {
   PromotorRequest,
   PromotorRequestStatus,
 } from '../database/promotor-request/promotor-request.entity';
-import { UserRole } from '../database/users/users.entity';
+import { User, UserRole } from '../database/users/users.entity';
 import { UsersService } from '../database/users/users.service';
-import { PromotorSummary } from './promotors.types';
+import { PromotorCapacity, PromotorSummary } from './promotors.types';
 
 export interface PromotorRequestView {
   id: string;
@@ -59,6 +63,32 @@ export class PromotorsService {
     };
   }
 
+  private getGroupLeaderId(
+    group: Group | null | undefined,
+  ): string | undefined {
+    if (!group) return undefined;
+    const groupRecord = group as unknown as {
+      leader?: { id?: string };
+      leader_id?: string;
+      leaderId?: string;
+    };
+    return (
+      groupRecord.leader?.id ?? groupRecord.leader_id ?? groupRecord.leaderId
+    );
+  }
+
+  private async getPromotorOrThrow(promotorId: string): Promise<User> {
+    const user = await this.usersService.findById(promotorId);
+    if (!user) {
+      throw new NotFoundException('Promotor nie istnieje.');
+    }
+    if (user.role !== UserRole.PROMOTOR) {
+      throw new ForbiddenException('Użytkownik nie jest promotorem.');
+    }
+
+    return user;
+  }
+
   async list(search?: string): Promise<PromotorSummary[]> {
     const promotors = await this.usersService.findPromotors(search);
 
@@ -69,6 +99,51 @@ export class PromotorsService {
       lastName: user.last_name,
       email: user.email,
     }));
+  }
+
+  async getCapacity(promotorId: string): Promise<PromotorCapacity> {
+    const promotor = await this.getPromotorOrThrow(promotorId);
+    const acceptedProjects = await this.groupsRepo.count({
+      where: { promotor_id: promotorId },
+    });
+
+    return {
+      maxProjects: promotor.max_projects,
+      acceptedProjects,
+    };
+  }
+
+  async updateCapacity(
+    promotorId: string,
+    maxProjects: number,
+  ): Promise<PromotorCapacity> {
+    await this.getPromotorOrThrow(promotorId);
+    if (
+      !Number.isInteger(maxProjects) ||
+      maxProjects < 0 ||
+      maxProjects > 2147483647
+    ) {
+      throw new BadRequestException(
+        'Limit musi być nieujemną liczbą całkowitą.',
+      );
+    }
+
+    const promotor = await this.usersService.updateMaxProjects(
+      promotorId,
+      maxProjects,
+    );
+    if (!promotor) {
+      throw new NotFoundException('Promotor nie istnieje.');
+    }
+
+    const acceptedProjects = await this.groupsRepo.count({
+      where: { promotor_id: promotorId },
+    });
+
+    return {
+      maxProjects: promotor.max_projects,
+      acceptedProjects,
+    };
   }
 
   async listGroupRequests(groupId: string): Promise<PromotorRequestView[]> {
@@ -107,71 +182,82 @@ export class PromotorsService {
     promotorId: string,
     actorUserId: string,
   ): Promise<PromotorRequestView> {
-    const group = await this.groupsRepo.findOne({
-      where: { id: groupId },
-      relations: ['leader'],
-    });
-    if (!group) {
-      throw new NotFoundException('Grupa nie istnieje.');
-    }
+    const { saved, group, promotor } = await this.dataSource.transaction(
+      async (manager) => {
+        const group = await manager.findOne(Group, {
+          where: { id: groupId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!group) {
+          throw new NotFoundException('Grupa nie istnieje.');
+        }
 
-    const groupRecord = group as unknown as {
-      name?: string;
-      leader?: { id?: string };
-      leader_id?: string;
-      leaderId?: string;
-      promotor_id?: string | null;
-    };
+        if (group.promotor_id) {
+          throw new ConflictException('Grupa ma już przypisanego promotora.');
+        }
 
-    if (groupRecord.promotor_id) {
-      throw new ConflictException('Grupa ma już przypisanego promotora.');
-    }
+        const leaderId = this.getGroupLeaderId(group);
+        if (leaderId !== actorUserId) {
+          throw new ForbiddenException(
+            'Tylko lider grupy może wysłać zgłoszenie do promotora.',
+          );
+        }
 
-    const leaderId =
-      groupRecord.leader?.id ?? groupRecord.leader_id ?? groupRecord.leaderId;
-    if (leaderId !== actorUserId) {
-      throw new ForbiddenException(
-        'Tylko lider grupy może wysłać zgłoszenie do promotora.',
-      );
-    }
+        const promotor = await manager.findOne(User, {
+          where: { id: promotorId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!promotor) {
+          throw new NotFoundException('Wybrany promotor nie istnieje.');
+        }
+        if (promotor.role !== UserRole.PROMOTOR) {
+          throw new BadRequestException(
+            'Wybrany użytkownik nie posiada roli promotora.',
+          );
+        }
 
-    const promotor = await this.usersService.findById(promotorId);
-    if (!promotor) {
-      throw new NotFoundException('Wybrany promotor nie istnieje.');
-    }
-    if (promotor.role !== UserRole.PROMOTOR) {
-      throw new BadRequestException(
-        'Wybrany użytkownik nie posiada roli promotora.',
-      );
-    }
+        const existingPendingToPromotor = await manager.findOne(
+          PromotorRequest,
+          {
+            where: {
+              group_id: groupId,
+              promotor_id: promotorId,
+              status: PromotorRequestStatus.PENDING,
+            },
+          },
+        );
+        if (existingPendingToPromotor) {
+          throw new ConflictException(
+            'Grupa ma już oczekujące zgłoszenie do tego promotora.',
+          );
+        }
 
-    const existingPendingToPromotor = await this.promotorRequestsRepo.findOne({
-      where: {
-        group_id: groupId,
-        promotor_id: promotorId,
-        status: PromotorRequestStatus.PENDING,
+        const acceptedProjects = await manager.count(Group, {
+          where: { promotor_id: promotorId },
+        });
+        if (acceptedProjects >= promotor.max_projects) {
+          throw new ConflictException(
+            'Promotor nie przyjmuje obecnie nowych projektów.',
+          );
+        }
+
+        const request = manager.create(PromotorRequest, {
+          group_id: groupId,
+          promotor_id: promotorId,
+          created_by_id: actorUserId,
+          status: PromotorRequestStatus.PENDING,
+          message: null,
+        });
+        const saved = await manager.save(PromotorRequest, request);
+
+        return { saved, group, promotor };
       },
-    });
-    if (existingPendingToPromotor) {
-      throw new ConflictException(
-        'Grupa ma już oczekujące zgłoszenie do tego promotora.',
-      );
-    }
-
-    const entity = this.promotorRequestsRepo.create({
-      group_id: groupId,
-      promotor_id: promotorId,
-      created_by_id: actorUserId,
-      status: PromotorRequestStatus.PENDING,
-      message: null,
-    });
-
-    const saved = await this.promotorRequestsRepo.save(entity);
+    );
 
     return {
       id: saved.id,
       groupId: saved.group_id,
-      groupName: groupRecord.name ?? '',
+      groupName: group.name ?? '',
       promotorId: saved.promotor_id,
       promotorName: `${promotor.first_name} ${promotor.last_name}`,
       promotorEmail: promotor.email,
@@ -181,13 +267,37 @@ export class PromotorsService {
     };
   }
 
+  /** Akceptacja przez promotora od razu przypisuje promotora do grupy. */
   async acceptRequest(
     requestId: string,
     actorUserId: string,
     message?: string,
   ): Promise<PromotorRequestView> {
+    const trimmedMessage = message?.trim();
+
     const { req, promotor, group } = await this.dataSource.transaction(
       async (manager) => {
+        const requestRef = await manager.findOne(PromotorRequest, {
+          where: { id: requestId },
+        });
+
+        if (!requestRef) {
+          throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
+        }
+
+        const groupEntity = await manager.findOne(Group, {
+          where: { id: requestRef.group_id },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+        if (!groupEntity) {
+          throw new NotFoundException('Grupa nie istnieje.');
+        }
+
+        if (groupEntity.promotor_id) {
+          throw new ConflictException('Grupa ma już przypisanego promotora.');
+        }
+
         const lockedReq = await manager
           .getRepository(PromotorRequest)
           .createQueryBuilder('req')
@@ -211,23 +321,60 @@ export class PromotorsService {
           );
         }
 
-        const groupEntity = await manager.findOne(Group, {
-          where: { id: lockedReq.group_id },
+        const promotor = await manager.findOne(User, {
+          where: { id: lockedReq.promotor_id },
+          lock: { mode: 'pessimistic_write' },
         });
-
-        if (groupEntity) {
-          const groupRecord = groupEntity as unknown as {
-            promotor_id?: string | null;
-          };
-          if ('promotor_id' in groupRecord) {
-            groupRecord.promotor_id = lockedReq.promotor_id;
-            await manager.save(Group, groupEntity);
-          }
+        if (!promotor || promotor.role !== UserRole.PROMOTOR) {
+          throw new ForbiddenException('Użytkownik nie jest już promotorem.');
         }
 
+        const acceptedProjects = await manager.count(Group, {
+          where: { promotor_id: promotor.id },
+        });
+        if (acceptedProjects >= promotor.max_projects) {
+          throw new ConflictException(
+            'Promotor osiągnął limit prowadzonych projektów.',
+          );
+        }
+
+        const acceptedAt = new Date();
+        groupEntity.promotor_id = lockedReq.promotor_id;
+        await manager.save(Group, groupEntity);
+
         lockedReq.status = PromotorRequestStatus.ACCEPTED;
-        lockedReq.message = message?.trim() || null;
+        if (trimmedMessage) {
+          lockedReq.message = trimmedMessage;
+        }
+
         const updatedReq = await manager.save(PromotorRequest, lockedReq);
+
+        await manager.update(
+          JoinRequest,
+          {
+            group_id: lockedReq.group_id,
+            status: JoinRequestStatus.PENDING,
+          },
+          {
+            status: JoinRequestStatus.CANCELLED,
+            decided_by: actorUserId,
+            decided_at: acceptedAt,
+          },
+        );
+
+        if (acceptedProjects + 1 >= promotor.max_projects) {
+          await manager.update(
+            PromotorRequest,
+            {
+              promotor_id: promotor.id,
+              status: PromotorRequestStatus.PENDING,
+            },
+            {
+              status: PromotorRequestStatus.REJECTED,
+              message: 'Promotor nie przyjmuje więcej projektów',
+            },
+          );
+        }
 
         await manager
           .createQueryBuilder()
@@ -240,19 +387,17 @@ export class PromotorsService {
           })
           .execute();
 
-        const promotorEntity = await this.usersService.findById(
-          lockedReq.promotor_id,
-        );
-
         return {
           req: updatedReq,
-          promotor: promotorEntity,
+          promotor,
           group: groupEntity,
         };
       },
     );
 
+    /* istanbul ignore next -- both relations are checked above */
     req.promotor = promotor ?? undefined;
+    /* istanbul ignore next -- group is checked above */
     req.group = group ?? undefined;
 
     return this.toRequestView(req);
@@ -314,7 +459,9 @@ export class PromotorsService {
       },
     );
 
+    /* istanbul ignore next -- both relations are checked above */
     req.promotor = promotor ?? undefined;
+    /* istanbul ignore next -- group is checked above */
     req.group = group ?? undefined;
 
     return this.toRequestView(req);

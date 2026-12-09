@@ -23,6 +23,7 @@ const user: UsosSessionUser = {
   email: 'jan.kowalski@example.edu.pl',
   photoUrl: 'https://example.com/photo.jpg',
   role: UserRole.STUDENT,
+  studentType: null,
 };
 
 function createController(options: { cookiesSecure?: boolean } = {}) {
@@ -36,6 +37,8 @@ function createController(options: { cookiesSecure?: boolean } = {}) {
       user,
       sessionToken: 'session-token',
     }),
+    getCurrentUser: jest.fn().mockResolvedValue(user),
+    selectStudentType: jest.fn().mockResolvedValue('DZIENNY'),
   };
   const values: Record<string, unknown> = {
     frontendUrl: 'http://localhost:8090',
@@ -189,10 +192,23 @@ describe('AuthController', () => {
   });
 
   describe('me', () => {
-    it('returns the authenticated user', () => {
-      const { controller } = createController();
+    it('returns the persisted current user', async () => {
+      const { controller, auth } = createController();
 
-      expect(controller.me({ user } as never)).toEqual(user);
+      await expect(controller.me({ user } as never)).resolves.toEqual(user);
+      expect(auth.getCurrentUser).toHaveBeenCalledWith(user);
+    });
+
+    it('sets the one-time student type for the authenticated user', async () => {
+      const { controller, auth } = createController();
+
+      await expect(
+        controller.selectStudentType(
+          { studentType: 'DZIENNY' } as never,
+          { user } as never,
+        ),
+      ).resolves.toEqual({ studentType: 'DZIENNY' });
+      expect(auth.selectStudentType).toHaveBeenCalledWith(user.id, 'DZIENNY');
     });
   });
 

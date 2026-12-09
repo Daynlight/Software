@@ -7,6 +7,7 @@ import {
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -29,8 +30,9 @@ import { CurrentUser } from '../auth/usos/current-user.decorator';
 import { UsosSessionUser } from '../auth/usos/auth.types';
 import { SessionGuard } from '../auth/usos/session.guard';
 import { PromotorRequestStatus } from '../database/promotor-request/promotor-request.entity';
+import { UpdatePromotorCapacityDto } from './dto/update-promotor-capacity.dto';
 import { PromotorRequestView, PromotorsService } from './promotors.service';
-import { PromotorSummary } from './promotors.types';
+import { PromotorCapacity, PromotorSummary } from './promotors.types';
 
 export class CreatePromotorRequestDto {
   @IsUUID()
@@ -60,10 +62,37 @@ export class PromotorsController {
   @Get()
   @ApiOperation({ summary: 'Pobierz listę promotorów' })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiOkResponse({ description: 'Lista promotorów' })
+  @ApiOkResponse({ description: 'Lista promotorów z wolnymi miejscami' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   list(@Query('search') search?: string): Promise<PromotorSummary[]> {
     return this.promotorsService.list(search);
+  }
+
+  @Get('me/capacity')
+  @ApiOperation({ summary: 'Pobierz limit projektów promotora' })
+  @ApiOkResponse({ description: 'Limit i liczba prowadzonych projektów' })
+  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
+  getMyCapacity(
+    @CurrentUser() user: UsosSessionUser,
+  ): Promise<PromotorCapacity> {
+    return this.promotorsService.getCapacity(user.id);
+  }
+
+  @Patch('me/capacity')
+  @ApiOperation({ summary: 'Zmień limit projektów promotora' })
+  @ApiOkResponse({
+    description: 'Zapisany limit i liczba prowadzonych projektów',
+  })
+  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
+  @ApiForbiddenResponse({ description: 'Użytkownik nie jest promotorem' })
+  @ApiBadRequestResponse({
+    description: 'Limit musi być nieujemną liczbą całkowitą',
+  })
+  updateMyCapacity(
+    @CurrentUser() user: UsosSessionUser,
+    @Body() dto: UpdatePromotorCapacityDto,
+  ): Promise<PromotorCapacity> {
+    return this.promotorsService.updateCapacity(user.id, dto.maxProjects);
   }
 
   @Get('requests')
@@ -109,7 +138,10 @@ export class PromotorsController {
   @ApiBadRequestResponse({
     description: 'Wskazany użytkownik nie jest promotorem',
   })
-  @ApiConflictResponse({ description: 'Grupa ma już oczekujące zgłoszenie' })
+  @ApiConflictResponse({
+    description:
+      'Grupa ma już oczekujące zgłoszenie lub promotor osiągnął limit projektów',
+  })
   createRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('groupId', ParseUUIDPipe) groupId: string,
@@ -124,14 +156,21 @@ export class PromotorsController {
 
   @Post('requests/:requestId/accept')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zaakceptuj zgłoszenie grupy przez promotora' })
-  @ApiOkResponse({ description: 'Zgłoszenie zostało zaakceptowane' })
+  @ApiOperation({
+    summary: 'Zaakceptuj zgłoszenie i przypisz promotora do grupy',
+  })
+  @ApiOkResponse({
+    description: 'Promotor został przypisany, a grupa zablokowana',
+  })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({
     description: 'Użytkownik nie jest przypisanym promotorem',
   })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
+  @ApiConflictResponse({
+    description:
+      'Zgłoszenie nie jest oczekujące lub promotor osiągnął limit projektów',
+  })
   acceptRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,

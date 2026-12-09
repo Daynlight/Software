@@ -173,7 +173,7 @@ export default function PromotorApplications({
             )}
             {hasAccepted && (
               <p className="mt-2 text-sm">
-                Grupa ma zaakceptowanego promotora. Tego wyboru nie można cofnąć.
+                Promotor został przypisany, a grupa zablokowana. Tego wyboru nie można cofnąć.
               </p>
             )}
 
@@ -333,6 +333,8 @@ export default function PromotorApplications({
               naraz. Możesz wysyłać zgłoszenia do innych promotorów.
             </p>
             <p className="border-b border-foreground py-4 text-[15px] leading-[22px]">
+              Akceptacja zgłoszenia przez promotora od razu przypisuje go do
+              grupy i blokuje grupę. Pozostałe aktywne zgłoszenia są zamykane.
               Akceptacja promotora jest wiążąca i nie można jej cofnąć.
             </p>
           </aside>

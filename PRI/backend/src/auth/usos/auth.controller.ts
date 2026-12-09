@@ -1,9 +1,11 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
   Logger,
+  Patch,
   Post,
   Query,
   Req,
@@ -20,6 +22,8 @@ import {
 } from './auth.constants';
 import { AuthenticatedRequest, SessionGuard } from './session.guard';
 import { UsosSessionUser } from './auth.types';
+import { SetStudentTypeDto } from '../dto/set-student-type.dto';
+import { StudentType } from '../../database/users/users.entity';
 
 import { AuthService } from './auth.service';
 
@@ -85,8 +89,21 @@ export class AuthController {
 
   @UseGuards(SessionGuard)
   @Get('me')
-  me(@Req() request: AuthenticatedRequest): UsosSessionUser {
-    return request.user;
+  me(@Req() request: AuthenticatedRequest): Promise<UsosSessionUser> {
+    return this.auth.getCurrentUser(request.user!);
+  }
+
+  @UseGuards(SessionGuard)
+  @Patch('me/student-type')
+  async selectStudentType(
+    @Body() body: SetStudentTypeDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<{ studentType: StudentType }> {
+    const studentType = await this.auth.selectStudentType(
+      request.user!.id,
+      body.studentType,
+    );
+    return { studentType };
   }
 
   @Post('logout')

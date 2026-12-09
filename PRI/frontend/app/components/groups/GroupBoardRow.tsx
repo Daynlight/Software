@@ -18,7 +18,9 @@ export default function GroupBoardRow({
   return (
     <li
       aria-labelledby={headingId}
-      className="grid gap-5 border-b border-border py-6 first:border-t md:grid-cols-[96px_minmax(0,1fr)_230px] md:items-center md:gap-8"
+      className={`grid gap-5 border-b border-border py-6 first:border-t md:grid-cols-[96px_minmax(0,1fr)_230px] md:items-center md:gap-8 ${
+        group.isLocked ? "opacity-60" : ""
+      }`}
     >
       <div className="flex items-center gap-3 md:flex-col md:items-center md:gap-1">
         <span
@@ -42,6 +44,11 @@ export default function GroupBoardRow({
           {group.isFull && (
             <span className="border border-danger px-2 py-1 text-[11px] font-semibold leading-none text-danger">
               Komplet
+            </span>
+          )}
+          {group.isLocked && (
+            <span className="border border-border px-2 py-1 text-[11px] font-semibold leading-none text-muted">
+              Grupa zamknięta
             </span>
           )}
           {group.isLarge && !group.isFull && (

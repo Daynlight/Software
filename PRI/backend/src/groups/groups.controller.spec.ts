@@ -44,6 +44,7 @@ function createController() {
     accept: jest.fn().mockResolvedValue({ request: {} }),
     reject: jest.fn().mockResolvedValue({ request: {} }),
     update: jest.fn().mockResolvedValue({ id: 'group-1' }),
+    publishListing: jest.fn().mockResolvedValue({ id: 'group-1' }),
     leave: jest.fn().mockResolvedValue(undefined),
     updateCap: jest.fn().mockResolvedValue({ id: 'group-1' }),
   };
@@ -117,6 +118,14 @@ describe('GroupsController', () => {
       name: 'Nowa nazwa',
     });
     expect(service.leave).toHaveBeenCalledWith(user, 'group-1');
+  });
+
+  it('delegates publishing a group listing', async () => {
+    const { controller, service } = createController();
+
+    await controller.publishListing(user, 'group-1');
+
+    expect(service.publishListing).toHaveBeenCalledWith(user, 'group-1');
   });
 
   it('delegates updating the group cap', async () => {

@@ -20,6 +20,18 @@ const project = {
   createdAt: "2026-11-02T10:00:00.000Z",
 };
 
+function mockApi(projects: unknown[]) {
+  fetchMock.mockImplementation((url: string) =>
+    Promise.resolve(
+      response(
+        url.endsWith("/me/capacity")
+          ? { maxProjects: 2, acceptedProjects: 1 }
+          : projects,
+      ),
+    ),
+  );
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -27,7 +39,7 @@ beforeEach(() => {
 
 describe("PromotorProjects", () => {
   it("lists accepted groups and toggles details", async () => {
-    fetchMock.mockResolvedValue(response([project]));
+    mockApi([project]);
 
     render(<PromotorProjects />);
     fireEvent.click(
@@ -35,6 +47,7 @@ describe("PromotorProjects", () => {
     );
 
     expect(screen.getByText("preview:group-1")).toBeInTheDocument();
+    expect(await screen.findByText("Zaakceptowane projekty: 1 / 2")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/promotors/requests?status=ACCEPTED",
       expect.anything(),
@@ -44,7 +57,7 @@ describe("PromotorProjects", () => {
   });
 
   it("shows an empty state", async () => {
-    fetchMock.mockResolvedValue(response([]));
+    mockApi([]);
 
     render(<PromotorProjects />);
 
@@ -54,9 +67,17 @@ describe("PromotorProjects", () => {
   });
 
   it("shows an error and retries", async () => {
-    fetchMock
-      .mockResolvedValueOnce(response(null, false))
-      .mockResolvedValueOnce(response([]));
+    let projectCalls = 0;
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith("/me/capacity")) {
+        return Promise.resolve(response({ maxProjects: 0, acceptedProjects: 0 }));
+      }
+
+      projectCalls += 1;
+      return Promise.resolve(
+        projectCalls === 1 ? response(null, false) : response([]),
+      );
+    });
 
     render(<PromotorProjects />);
     fireEvent.click(await screen.findByRole("button", { name: "Spróbuj ponownie" }));

@@ -143,6 +143,7 @@ describe('GroupsService', () => {
     const group = await createGroup(leader);
 
     expect(group.name).toBe('Zespół A');
+    expect(group.isListed).toBe(false);
     expect(group.memberCount).toBe(1);
     expect(group.leader.id).toBe(leader.id);
     expect(group.isMember).toBe(true);
@@ -151,6 +152,52 @@ describe('GroupsService', () => {
       where: { group_id: group.id },
     });
     expect(membership?.role).toBe(MemberRole.LEADER);
+  });
+
+  it('lets only the group leader publish it to the marketplace', async () => {
+    const leader = await createUser(1);
+    const otherStudent = await createUser(2);
+    const group = await createGroup(leader);
+
+    await expect(
+      service.publishListing(sessionUser(otherStudent), group.id),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    const published = await service.publishListing(
+      sessionUser(leader),
+      group.id,
+    );
+
+    expect(published.isListed).toBe(true);
+    const market = await service.search(sessionUser(otherStudent), {
+      page: 1,
+      limit: 20,
+      sort: 'createdAt',
+      order: 'desc',
+    } as SearchGroupsQueryDto);
+    expect(market.items.map((item) => item.id)).toContain(group.id);
+  });
+
+  it('keeps an unpublished group out of marketplace search but available to its leader', async () => {
+    const leader = await createUser(1);
+    const group = await createGroup(leader);
+
+    const market = await service.search(sessionUser(leader), {
+      page: 1,
+      limit: 20,
+      sort: 'createdAt',
+      order: 'desc',
+    } as SearchGroupsQueryDto);
+    const mine = await service.search(sessionUser(leader), {
+      mine: true,
+      page: 1,
+      limit: 20,
+      sort: 'createdAt',
+      order: 'desc',
+    } as SearchGroupsQueryDto);
+
+    expect(market.items).toHaveLength(0);
+    expect(mine.items.map((item) => item.id)).toContain(group.id);
   });
 
   it('rejects group creation by a non-student', async () => {
@@ -227,6 +274,11 @@ describe('GroupsService', () => {
       const groupA = await createGroup(leaderA, 'Alpha', 'Aplikacja webowa');
       const groupB = await createGroup(leaderB, 'Beta', 'System mobilny');
       const groupC = await createGroup(leaderC, 'Gamma', 'Projekt badawczy');
+      await Promise.all([
+        service.publishListing(sessionUser(leaderA), groupA.id),
+        service.publishListing(sessionUser(leaderB), groupB.id),
+        service.publishListing(sessionUser(leaderC), groupC.id),
+      ]);
       await addMembers(groupA.id, 2, 100);
       await addMembers(groupB.id, 4, 200);
       await addMembers(groupC.id, 5, 300);
@@ -337,7 +389,12 @@ describe('GroupsService', () => {
     it('marks a pending request and escapes LIKE wildcards', async () => {
       const { groupB } = await seedSearchData();
       const literalLeader = await createUser(900);
-      await createGroup(literalLeader, '100%_test', 'Grupa z wildcardami');
+      const literalGroup = await createGroup(
+        literalLeader,
+        '100%_test',
+        'Grupa z wildcardami',
+      );
+      await service.publishListing(sessionUser(literalLeader), literalGroup.id);
       const applicant = await createUser(901);
       await service.requestToJoin(sessionUser(applicant), groupB.id);
 
@@ -408,6 +465,52 @@ describe('GroupsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
+    it('locks a published group after a promotor is assigned', async () => {
+      const leader = await createUser(1);
+      const applicant = await createUser(3);
+      const otherApplicant = await createUser(4);
+      const promotor = await createUser(5, UserRole.PROMOTOR);
+      const group = await createGroup(leader);
+      await service.publishListing(sessionUser(leader), group.id);
+      const [member] = await addMembers(group.id, 1, 100);
+      const { request } = await service.requestToJoin(
+        sessionUser(applicant),
+        group.id,
+      );
+
+      await groups.update({ id: group.id }, { promotor_id: promotor.id });
+
+      const market = await service.search(sessionUser(otherApplicant), {
+        page: 1,
+        limit: 20,
+        sort: 'createdAt',
+        order: 'desc',
+      } as SearchGroupsQueryDto);
+      expect(market.items[0].isLocked).toBe(true);
+
+      await expect(
+        service.requestToJoin(sessionUser(otherApplicant), group.id),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        service.update(sessionUser(leader), group.id, { name: 'Nowa nazwa' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        service.leave(sessionUser(member), group.id),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        service.accept(sessionUser(leader), group.id, request.id),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        service.reject(sessionUser(leader), group.id, request.id),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(
+        await members.findOne({
+          where: { group_id: group.id, user_id: member.id },
+        }),
+      ).not.toBeNull();
+    });
+
     it('rejects duplicate pending requests', async () => {
       const leader = await createUser(1);
       const group = await createGroup(leader);
@@ -466,17 +569,32 @@ describe('GroupsService', () => {
       const leader = await createUser(1);
       const group = await createGroup(leader);
       const applicant = await createUser(2);
-      const failingRequests = {
+      const groupEntity = await groups.findOne({ where: { id: group.id } });
+      const groupQueryBuilder = {
+        setLock: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(groupEntity),
+      };
+      const failingManager = {
+        getRepository: jest.fn().mockReturnValue({
+          createQueryBuilder: jest.fn().mockReturnValue(groupQueryBuilder),
+        }),
         findOne: jest.fn().mockResolvedValue(null),
-        create: jest.fn((data: unknown) => data),
+        create: jest.fn((_entity: unknown, data: unknown) => data),
         save: jest.fn().mockRejectedValue(new Error('database down')),
-      } as unknown as Repository<JoinRequest>;
+      };
+      const failingDataSource = {
+        transaction: jest.fn(
+          (callback: (manager: typeof failingManager) => Promise<unknown>) =>
+            callback(failingManager),
+        ),
+      } as unknown as DataSource;
       const failingService = new GroupsService(
         groups,
         members,
-        failingRequests,
+        requests,
         academicYears,
-        dataSource,
+        failingDataSource,
       );
 
       await expect(

@@ -41,7 +41,8 @@ export default function NewGroupPage() {
         </h1>
         <p className="mt-5 text-base leading-7 text-muted">
           Po utworzeniu grupy zostajesz jej liderem. Możesz przyjmować prośby o
-          dołączenie i razem pracować nad projektem.
+          dołączenie i razem pracować nad projektem. Grupa nie pojawi się na
+          giełdzie, dopóki samodzielnie jej nie opublikujesz.
         </p>
         <dl className="mt-8 border-t border-foreground">
           <div className="flex gap-3 border-b border-border py-3 text-sm">

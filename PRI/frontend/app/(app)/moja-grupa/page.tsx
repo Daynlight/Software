@@ -7,6 +7,7 @@ import GroupMembers from "../../components/groups/GroupMembers";
 import JoinRequestInbox from "../../components/groups/JoinRequestInbox";
 import LeaveGroupButton from "../../components/groups/LeaveGroupButton";
 import PromotorProjects from "../../components/groups/PromotorProjects";
+import { publishGroupListing } from "../../lib/groups-client";
 import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
 
@@ -29,6 +30,26 @@ export default function MyGroupPage() {
     isPromotor ? null : (user?.id ?? null),
   );
   const [editing, setEditing] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [listingError, setListingError] = useState<string | null>(null);
+
+  async function handlePublishListing(): Promise<void> {
+    const activeGroup = group as NonNullable<typeof group>;
+    setPublishing(true);
+    setListingError(null);
+    try {
+      await publishGroupListing(activeGroup.id);
+      await refresh();
+    } catch (cause) {
+      setListingError(
+        cause instanceof Error
+          ? cause.message
+          : "Nie udało się opublikować grupy. Spróbuj ponownie.",
+      );
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   if (!user) {
     return <p className="text-muted">Sprawdzanie sesji…</p>;
@@ -138,7 +159,15 @@ export default function MyGroupPage() {
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          {isLeader && !editing && (
+          {group.isLocked && (
+            <span
+              role="status"
+              className="border border-border px-3 py-2 text-sm font-semibold text-muted"
+            >
+              Grupa zamknięta — przypisano promotora
+            </span>
+          )}
+          {isLeader && !group.isLocked && !editing && (
             <button
               type="button"
               onClick={() => setEditing(true)}
@@ -147,8 +176,26 @@ export default function MyGroupPage() {
               Edytuj dane
             </button>
           )}
-          <LeaveGroupButton group={typedGroup} isLeader={isLeader} />
+          {isLeader && !group.isLocked && !group.isListed && (
+            <button
+              type="button"
+              onClick={() => void handlePublishListing()}
+              disabled={publishing}
+              className="min-h-10 rounded-[2px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {publishing ? "Publikowanie…" : "Opublikuj na giełdzie"}
+            </button>
+          )}
+          {!group.isLocked && (
+            <LeaveGroupButton group={typedGroup} isLeader={isLeader} />
+          )}
         </div>
+
+        {listingError && (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            {listingError}
+          </p>
+        )}
 
         {editing && (
           <GroupEditForm
@@ -203,7 +250,11 @@ export default function MyGroupPage() {
             </h2>
           </div>
 
-          {isLeader ? (
+          {group.isLocked ? (
+            <p className="mt-4 text-sm leading-6 text-muted">
+              Grupa jest zablokowana. Oczekujące prośby zostały anulowane.
+            </p>
+          ) : isLeader ? (
             <div className="mt-3">
               <JoinRequestInbox
                 groupId={typedGroup.id}

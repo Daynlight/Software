@@ -57,13 +57,15 @@ describe('UsosOAuthClient', () => {
         'https://usosapps.amu.edu.pl/services/oauth/request_token',
         expect.objectContaining({ method: 'POST' }),
       );
-      expect(requestBody(fetchMock).get('oauth_callback')).toBe(
-        configuration['usos.callbackUrl'],
-      );
+      expect(requestBody(fetchMock).has('oauth_callback')).toBe(false);
       expect(requestBody(fetchMock).get('scopes')).toBe('email|studies');
       expect(authorizationHeader(fetchMock)).toContain(
         'oauth_consumer_key="consumer-key"',
       );
+      expect(authorizationHeader(fetchMock)).toContain(
+        'oauth_callback="http%3A%2F%2Flocalhost%3A8090%2Fapi%2Fauth%2Fusos%2Fcallback"',
+      );
+      expect(authorizationHeader(fetchMock)).not.toContain('scopes=');
       expect(authorizationHeader(fetchMock)).toContain('oauth_signature=');
     });
 
@@ -93,8 +95,8 @@ describe('UsosOAuthClient', () => {
       global.fetch = mockFetch(500, 'Internal Server Error');
       const { client } = createClient();
 
-      await expect(client.requestToken()).rejects.toBeInstanceOf(
-        BadGatewayException,
+      await expect(client.requestToken()).rejects.toThrow(
+        'USOS API odrzuciło żądanie tokenu (HTTP 500)',
       );
     });
 
@@ -122,7 +124,10 @@ describe('UsosOAuthClient', () => {
         client.exchangeToken(handshake, 'verifier'),
       ).resolves.toEqual({ token: 'access-token', secret: 'access-secret' });
 
-      expect(requestBody(fetchMock).get('oauth_verifier')).toBe('verifier');
+      expect(requestBody(fetchMock).has('oauth_verifier')).toBe(false);
+      expect(authorizationHeader(fetchMock)).toContain(
+        'oauth_verifier="verifier"',
+      );
       expect(authorizationHeader(fetchMock)).toContain(
         'oauth_token="request-token"',
       );

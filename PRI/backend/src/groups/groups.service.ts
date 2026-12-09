@@ -6,7 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Not, QueryFailedError, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import {
   JoinRequest,
@@ -239,6 +246,7 @@ export class GroupsService {
         const group = manager.create(Group, {
           name: dto.name,
           description: dto.description,
+          is_listed: false,
           leader_id: user.id,
           member_count: 1,
           max_members: null,
@@ -301,16 +309,9 @@ export class GroupsService {
 
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const group = await manager
-          .getRepository(Group)
-          .createQueryBuilder('g')
-          .setLock('pessimistic_write')
-          .where('g.id = :groupId', { groupId })
-          .getOne();
-
-        if (!group) {
-          throw new NotFoundException('Grupa nie istnieje');
-        }
+        const group = await this.lockGroup(manager, groupId);
+        await this.assertLeaderMembership(manager, groupId, user.id);
+        this.assertUnlocked(group);
 
         if (dto.name !== undefined) {
           group.name = dto.name.trim();
@@ -356,6 +357,39 @@ export class GroupsService {
     }
   }
 
+  async publishListing(
+    user: UsosSessionUser,
+    groupId: string,
+  ): Promise<GroupSummary> {
+    const limits = await this.getGroupLimits();
+
+    return this.dataSource.transaction(async (manager) => {
+      const group = await this.lockGroup(manager, groupId);
+      await this.assertLeaderMembership(manager, groupId, user.id);
+      this.assertUnlocked(group);
+
+      group.is_listed = true;
+      await manager.save(group);
+
+      const updatedGroup = await manager.findOne(Group, {
+        where: { id: groupId },
+        relations: { leader: true },
+      });
+
+      if (!updatedGroup) {
+        throw new NotFoundException('Grupa nie istnieje');
+      }
+
+      return this.toSummary(
+        updatedGroup,
+        updatedGroup.leader,
+        true,
+        JoinRequestStatus.ACCEPTED,
+        limits,
+      );
+    });
+  }
+
   async updateCap(
     user: UsosSessionUser,
     groupId: string,
@@ -372,16 +406,8 @@ export class GroupsService {
     const limits = await this.getGroupLimits();
 
     await this.dataSource.transaction(async (manager) => {
-      const group = await manager
-        .getRepository(Group)
-        .createQueryBuilder('g')
-        .setLock('pessimistic_write')
-        .where('g.id = :groupId', { groupId })
-        .getOne();
-
-      if (!group) {
-        throw new NotFoundException('Grupa nie istnieje');
-      }
+      const group = await this.lockGroup(manager, groupId);
+      this.assertUnlocked(group);
 
       const membership = await manager.findOne(GroupMember, {
         where: { group_id: groupId, user_id: user.id },
@@ -540,6 +566,10 @@ export class GroupsService {
       .createQueryBuilder('g')
       .innerJoinAndSelect('g.leader', 'leader');
 
+    if (!query.mine) {
+      builder.andWhere('g.is_listed = true');
+    }
+
     if (query.search) {
       const search = this.likePattern(query.search);
       builder.andWhere(
@@ -654,58 +684,61 @@ export class GroupsService {
     this.assertStudent(user);
     const limits = await this.getGroupLimits();
     this.assertGroupFormationOpen(limits);
-    const group = await this.getGroupOrThrow(groupId);
-    const effectiveMaxMembers = this.getEffectiveMaxMembers(group, limits);
-
-    if (group.member_count >= effectiveMaxMembers) {
-      throw new ConflictException(
-        `Grupa osiągnęła maksymalną liczbę użytkowników (${effectiveMaxMembers})`,
-      );
-    }
-
-    const membership = await this.membersRepository.findOne({
-      where: { user_id: user.id },
-    });
-    if (membership) {
-      throw new ConflictException('Użytkownik należy już do grupy');
-    }
-
-    const pending = await this.requestsRepository.findOne({
-      where: {
-        user_id: user.id,
-        group_id: groupId,
-        status: JoinRequestStatus.PENDING,
-      },
-    });
-    if (pending) {
-      throw new ConflictException(
-        'Użytkownik ma już oczekującą prośbę do tej grupy',
-      );
-    }
 
     try {
-      const request = await this.requestsRepository.save(
-        this.requestsRepository.create({
+      return await this.dataSource.transaction(async (manager) => {
+        const group = await this.lockGroup(manager, groupId);
+        this.assertUnlocked(group);
+
+        const effectiveMaxMembers = this.getEffectiveMaxMembers(group, limits);
+        if (group.member_count >= effectiveMaxMembers) {
+          throw new ConflictException(
+            `Grupa osiągnęła maksymalną liczbę użytkowników (${effectiveMaxMembers})`,
+          );
+        }
+
+        const membership = await manager.findOne(GroupMember, {
+          where: { user_id: user.id },
+        });
+        if (membership) {
+          throw new ConflictException('Użytkownik należy już do grupy');
+        }
+
+        const pending = await manager.findOne(JoinRequest, {
+          where: {
+            user_id: user.id,
+            group_id: groupId,
+            status: JoinRequestStatus.PENDING,
+          },
+        });
+        if (pending) {
+          throw new ConflictException(
+            'Użytkownik ma już oczekującą prośbę do tej grupy',
+          );
+        }
+
+        const request = manager.create(JoinRequest, {
           group_id: groupId,
           user_id: user.id,
           status: JoinRequestStatus.PENDING,
-        }),
-      );
+        });
+        await manager.save(request);
 
-      return {
-        request: this.toRequestView(request, {
-          id: user.id,
-          first_name: user.firstName,
-          last_name: user.lastName,
-          student_number: user.studentNumber,
-          email: user.email,
-        }),
-        warnings: this.buildRequestWarnings(
-          group.member_count,
-          limits,
-          effectiveMaxMembers,
-        ),
-      };
+        return {
+          request: this.toRequestView(request, {
+            id: user.id,
+            first_name: user.firstName,
+            last_name: user.lastName,
+            student_number: user.studentNumber,
+            email: user.email,
+          }),
+          warnings: this.buildRequestWarnings(
+            group.member_count,
+            limits,
+            effectiveMaxMembers,
+          ),
+        };
+      });
     } catch (error) {
       this.rethrowUnique(
         error,
@@ -763,16 +796,9 @@ export class GroupsService {
     try {
       outcome = await this.dataSource.transaction<AcceptOutcome>(
         async (manager) => {
-          const group = await manager
-            .getRepository(Group)
-            .createQueryBuilder('g')
-            .setLock('pessimistic_write')
-            .where('g.id = :groupId', { groupId })
-            .getOne();
-
-          if (!group) {
-            throw new NotFoundException('Grupa nie istnieje');
-          }
+          const group = await this.lockGroup(manager, groupId);
+          await this.assertLeaderMembership(manager, groupId, user.id);
+          this.assertUnlocked(group);
 
           effectiveMaxMembers = this.getEffectiveMaxMembers(group, limits);
 
@@ -842,6 +868,7 @@ export class GroupsService {
             where: { id: request.user_id },
           });
 
+          /* istanbul ignore next -- FK cascade keeps the target user present */
           if (!target) {
             throw new NotFoundException('Użytkownik nie istnieje');
           }
@@ -886,9 +913,11 @@ export class GroupsService {
     groupId: string,
     requestId: string,
   ): Promise<JoinRequestResult> {
-    await this.assertLeader(groupId, user.id);
-
     const result = await this.dataSource.transaction(async (manager) => {
+      const group = await this.lockGroup(manager, groupId);
+      await this.assertLeaderMembership(manager, groupId, user.id);
+      this.assertUnlocked(group);
+
       const request = await manager
         .getRepository(JoinRequest)
         .createQueryBuilder('request')
@@ -913,6 +942,7 @@ export class GroupsService {
         where: { id: saved.user_id },
       });
 
+      /* istanbul ignore next -- FK cascade keeps the target user present */
       if (!target) {
         throw new NotFoundException('Użytkownik nie istnieje');
       }
@@ -936,17 +966,54 @@ export class GroupsService {
 
   private async assertLeader(groupId: string, userId: string): Promise<Group> {
     const group = await this.getGroupOrThrow(groupId);
-    const membership = await this.membersRepository.findOne({
-      where: { group_id: groupId, user_id: userId },
+    await this.assertLeaderMembership(this.dataSource.manager, groupId, userId);
+    return group;
+  }
+
+  private async lockGroup(
+    manager: EntityManager,
+    groupId: string,
+  ): Promise<Group> {
+    const group = await manager
+      .getRepository(Group)
+      .createQueryBuilder('g')
+      .setLock('pessimistic_write')
+      .where('g.id = :groupId', { groupId })
+      .getOne();
+
+    if (!group) {
+      throw new NotFoundException('Grupa nie istnieje');
+    }
+
+    return group;
+  }
+
+  private async assertLeaderMembership(
+    manager: EntityManager,
+    groupId: string,
+    userId: string,
+  ): Promise<void> {
+    const membership = await manager.findOne(GroupMember, {
+      where: {
+        group_id: groupId,
+        user_id: userId,
+        role: MemberRole.LEADER,
+      },
     });
 
-    if (!membership || membership.role !== MemberRole.LEADER) {
+    if (!membership) {
       throw new ForbiddenException(
         'Tylko lider grupy może wykonać tę operację',
       );
     }
+  }
 
-    return group;
+  private assertUnlocked(group: Group): void {
+    if (group.promotor_id) {
+      throw new ConflictException(
+        'Grupa jest zablokowana po przypisaniu promotora',
+      );
+    }
   }
 
   private async getGroupOrThrow(groupId: string): Promise<Group> {
@@ -976,6 +1043,8 @@ export class GroupsService {
       id: group.id,
       name: group.name,
       description: group.description,
+      isListed: group.is_listed,
+      isLocked: Boolean(group.promotor_id),
       leader: {
         id: leader.id,
         firstName: leader.first_name,

@@ -110,7 +110,7 @@ export default function PromotorRequestsInbox() {
       );
       setMessage(
         deciding.action === "accept"
-          ? "Zgłoszenie zostało zaakceptowane."
+          ? "Zgłoszenie zostało zaakceptowane. Grupa została zablokowana."
           : "Zgłoszenie zostało odrzucone.",
       );
       setDeciding(null);
@@ -273,7 +273,9 @@ export default function PromotorRequestsInbox() {
                               : "Uzasadnienie odrzucenia (wymagane)"}
                           </label>
                           {deciding.action === "accept" && (
-                            <p className="text-sm">Akceptacji nie można cofnąć.</p>
+                            <p className="text-sm">
+                              Po akceptacji promotor zostanie przypisany do grupy, a grupa zostanie zablokowana. Oczekujące prośby o dołączenie zostaną anulowane.
+                            </p>
                           )}
                           <textarea
                             id={`note-${request.id}`}
