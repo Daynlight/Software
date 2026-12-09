@@ -1,7 +1,7 @@
 {
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": "..",
-  "testRegex": "test/promotors\\.db\\.e2e-spec\\.ts$",
+  "testRegex": "test/(promotors|admin-users)\\.db\\.e2e-spec\\.ts$",
   "transform": { "^.+\\.(t|j)s$": "ts-jest" },
   "testEnvironment": "node",
   "setupFiles": ["<rootDir>/test/setup-env.ts"],

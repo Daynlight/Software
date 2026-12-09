@@ -9,8 +9,8 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request = require('supertest');
-import { SessionGuard } from '../src/auth/session.guard';
+import * as request from 'supertest';
+import { SessionGuard } from '../src/auth/usos/session.guard';
 import { PromotorRequestStatus } from '../src/database/promotor-request/promotor-request.entity';
 import { PromotorsController } from '../src/promotors/promotors.controller';
 import { PromotorsService } from '../src/promotors/promotors.service';
@@ -56,7 +56,9 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
   });
 
@@ -134,7 +136,11 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
       .send({ promotorId })
       .expect(201);
     expect(res.body.status).toBe(PromotorRequestStatus.PENDING);
-    expect(serviceMock.createRequest).toHaveBeenCalledWith(groupId, promotorId, leaderId);
+    expect(serviceMock.createRequest).toHaveBeenCalledWith(
+      groupId,
+      promotorId,
+      leaderId,
+    );
   });
 
   it('POST /promotors/groups/:groupId/requests: błędny promotorId -> 400', async () => {
@@ -165,7 +171,10 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
   });
 
   it('POST /promotors/requests/:id/accept: akceptacja -> 200', async () => {
-    serviceMock.acceptRequest.mockResolvedValue({ id: requestId, status: PromotorRequestStatus.ACCEPTED });
+    serviceMock.acceptRequest.mockResolvedValue({
+      id: requestId,
+      status: PromotorRequestStatus.ACCEPTED,
+    });
     await request(app.getHttpServer())
       .post(`/promotors/requests/${requestId}/accept`)
       .set('x-test-user', promotorId)
@@ -196,7 +205,11 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
       .set('x-test-user', promotorId)
       .send({ message: 'Brak miejsc' })
       .expect(200);
-    expect(serviceMock.rejectRequest).toHaveBeenCalledWith(requestId, promotorId, 'Brak miejsc');
+    expect(serviceMock.rejectRequest).toHaveBeenCalledWith(
+      requestId,
+      promotorId,
+      'Brak miejsc',
+    );
   });
 
   it('POST /promotors/requests/:id/reject: brak uzasadnienia -> 400', async () => {
@@ -209,7 +222,10 @@ describe('Promotors API (HTTP E2E with mocked service)', () => {
   });
 
   it('POST /promotors/requests/:id/cancel: anulowanie -> 200', async () => {
-    serviceMock.cancelRequest.mockResolvedValue({ cancelled: true, id: requestId });
+    serviceMock.cancelRequest.mockResolvedValue({
+      cancelled: true,
+      id: requestId,
+    });
     await request(app.getHttpServer())
       .post(`/promotors/requests/${requestId}/cancel`)
       .set('x-test-user', leaderId)

@@ -162,3 +162,21 @@ describe("GroupJoinAction", () => {
     );
   });
 });
+
+describe("GroupJoinAction for a user who already has a group", () => {
+  it("shows a grey, disabled button with the reason", () => {
+    const other = { id: "group-2", isMember: false, myRequestStatus: null };
+
+    render(
+      <GroupJoinAction
+        group={other as unknown as Parameters<typeof GroupJoinAction>[0]["group"]}
+        hasGroup
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Poproś o dołączenie" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveClass("bg-placeholder");
+    expect(screen.getByText("Należysz już do innej grupy.")).toBeInTheDocument();
+  });
+});

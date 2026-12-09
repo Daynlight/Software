@@ -29,7 +29,41 @@ docker compose -f "$COMPOSE_FILE" exec -T db_dev psql \
   -d "$DB_DATABASE" <<'SQL'
 BEGIN;
 
-TRUNCATE TABLE join_requests, group_members, groups, users RESTART IDENTITY CASCADE;
+TRUNCATE TABLE join_requests, group_members, groups, users, academic_years RESTART IDENTITY CASCADE;
+
+INSERT INTO academic_years (
+  year,
+  min_users_in_group,
+  max_users_in_group,
+  group_creation_starts_at,
+  project_starts_at,
+  defense_registration_starts_at,
+  defense_starts_at,
+  ends_at,
+  is_active
+) VALUES
+  (
+    '2025/2026',
+    2,
+    6,
+    '2025-10-01 00:00:00+00',
+    '2025-11-01 00:00:00+00',
+    '2026-04-01 00:00:00+00',
+    '2026-06-01 00:00:00+00',
+    '2026-09-30 23:59:59+00',
+    false
+  ),
+  (
+    '2026/2027',
+    2,
+    6,
+    '2026-10-01 00:00:00+00',
+    '2026-11-15 00:00:00+00',
+    '2027-04-01 00:00:00+00',
+    '2027-06-01 00:00:00+00',
+    '2027-09-30 23:59:59+00',
+    true
+  );
 
 INSERT INTO users (id, usos_id, first_name, last_name, student_number, email, role) VALUES
   ('10000000-0000-4000-8000-000000000001', 581385, 'Ruslan', 'Trytsetskyi', NULL, NULL, 'STUDENT'),

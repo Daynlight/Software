@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import LoginError from "../../components/LoginError";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Logowanie · PRI 2.0",
@@ -30,6 +31,10 @@ export default function LoginPage() {
         <p className="font-inter text-sm leading-[17px] text-muted">
           Dane o roli i grupach zajęciowych zostaną pobrane z USOS
         </p>
+
+        <Link href="/admin/login" className="text-sm text-muted underline">
+          Logowanie administratora
+        </Link>
       </div>
     </div>
   );

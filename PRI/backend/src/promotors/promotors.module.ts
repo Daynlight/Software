@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthModule } from '../auth/auth.module';
+import { UsosAuthModule } from '../auth/usos/auth.module';
 import { Group } from '../database/groups/groups.entity';
 import { PromotorRequest } from '../database/promotor-request/promotor-request.entity';
 import { UserDBModule } from '../database/users/users.module';
@@ -9,7 +9,7 @@ import { PromotorsService } from './promotors.service';
 
 @Module({
   imports: [
-    AuthModule,
+    UsosAuthModule,
     UserDBModule,
     TypeOrmModule.forFeature([PromotorRequest, Group]),
   ],

@@ -17,8 +17,11 @@
     "docker:dev:down": "cd PRI/ && docker compose -f docker-compose-dev.yaml down",
     "docker:prod:up": "cd PRI/ && docker compose -f docker-compose-prod.yaml up",
     "docker:prod:down": "cd PRI/ && docker compose -f docker-compose-prod.yaml down",
-    "test:backend": "npm run test:cov --prefix PRI/backend",
+    "docker:test:up": "cd PRI/ && docker compose -f docker-compose-test.yaml up -d --wait",
+    "docker:test:down": "cd PRI/ && docker compose -f docker-compose-test.yaml down -v",
+    "test:backend:run": "export DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=root DB_PASSWORD=hello_password DB_DATABASE=pri_test; rc=0; npm run test:cov --prefix PRI/backend || rc=1; npm run test:e2e --prefix PRI/backend || rc=1; npm run test:db --prefix PRI/backend || rc=1; npm run test:http --prefix PRI/backend || rc=1; exit $rc",
+    "test:backend": "npm run docker:test:up && (npm run test:backend:run; code=$?; npm run docker:test:down; exit $code)",
     "test:frontend": "npm test --prefix PRI/frontend",
-    "test": "npm run test:backend && npm run test:frontend"
+    "test": "rc=0; npm run test:backend || rc=1; npm run test:frontend || rc=1; exit $rc"
   }
 }

@@ -2,14 +2,7 @@ import { PromotorRequestStatus } from "../../lib/promotors-client";
 
 const badges: Record<PromotorRequestStatus, { label: string; className: string }> = {
   PENDING: { label: "Oczekuje", className: "bg-alt" },
-  ACCEPTED_BY_PROMOTOR: {
-    label: "Zaakceptowane przez promotora",
-    className: "border border-primary text-primary",
-  },
-  ACCEPTED: {
-    label: "Zaakceptowane",
-    className: "bg-primary text-primary-foreground",
-  },
+  ACCEPTED: { label: "Zaakceptowane", className: "bg-primary text-primary-foreground" },
   REJECTED: { label: "Odrzucone", className: "border border-foreground" },
 };
 

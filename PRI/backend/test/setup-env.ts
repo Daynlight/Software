@@ -11,3 +11,4 @@ process.env.DB_USER ??= process.env.USER ?? 'postgres';
 process.env.DB_PASSWORD ??= '';
 process.env.DB_DATABASE ??= 'pri_test';
 process.env.MASTER_KEY ??= 'test-master-key';
+process.env.JWT_SECRET ??= 'test-jwt-secret-that-is-long-enough';

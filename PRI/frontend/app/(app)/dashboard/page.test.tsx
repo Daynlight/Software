@@ -99,5 +99,20 @@ describe('DashboardPage', () => {
     expect(
       screen.queryByRole('img', { name: 'Zdjęcie profilowe' }),
     ).not.toBeInTheDocument()
+  })                  
+
+  it('shows the saved description and skills', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        response(
+          url === '/api/profile' ? { about: 'Mój opis', skills: 'React' } : user,
+        ),
+      ),
+    )
+
+    render(<DashboardPage />)
+
+    expect(await screen.findByText('Mój opis')).toBeInTheDocument()
+    expect(screen.getByText('React')).toBeInTheDocument()
   })
-})
+})                        

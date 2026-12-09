@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -23,9 +24,9 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { UsosSessionUser } from '../auth/auth.types';
-import { SessionGuard } from '../auth/session.guard';
+import { CurrentUser } from '../auth/usos/current-user.decorator';
+import { UsosSessionUser } from '../auth/usos/auth.types';
+import { SessionGuard } from '../auth/usos/session.guard';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { ListJoinRequestsQueryDto } from './dto/list-join-requests.dto';
 import { SearchGroupsQueryDto } from './dto/search-groups.dto';
@@ -38,6 +39,11 @@ import {
   JoinRequestView,
   Paginated,
 } from './groups.types';
+
+export interface UpdateGroupCapDto {
+  minMembers?: number;
+  maxMembers?: number | null;
+}
 
 @ApiTags('groups')
 @ApiCookieAuth('pri_session')
@@ -60,8 +66,11 @@ export class GroupsController {
   }
 
   @Patch(':groupId')
-  @ApiOperation({ summary: 'Zmień nazwę lub opis grupy (tylko lider)' })
+  @ApiOperation({
+    summary: 'Zmień nazwę, opis lub limit liczebności grupy (tylko lider)',
+  })
   @ApiOkResponse({ description: 'Grupa zaktualizowana' })
+  @ApiBadRequestResponse({ description: 'Nieprawidłowe dane lub limit grupy' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem' })
   @ApiNotFoundResponse({ description: 'Grupa nie istnieje' })
@@ -71,6 +80,29 @@ export class GroupsController {
     @Body() dto: UpdateGroupDto,
   ): Promise<GroupSummary> {
     return this.groups.update(user, groupId, dto);
+  }
+
+  @Patch(':groupId/cap')
+  @ApiOperation({
+    summary:
+      'Ustaw lub zresetuj limit liczebności grupy w ramach roku akademickiego (tylko lider)',
+  })
+  @ApiOkResponse({ description: 'Limit grupy zaktualizowany' })
+  @ApiBadRequestResponse({
+    description:
+      'Limit wykracza poza min/max roku akademickiego lub bieżący skład grupy',
+  })
+  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
+  @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem' })
+  @ApiNotFoundResponse({
+    description: 'Grupa lub aktywny rok akademicki nie istnieje',
+  })
+  updateCap(
+    @CurrentUser() user: UsosSessionUser,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Body() dto: UpdateGroupCapDto,
+  ): Promise<GroupSummary> {
+    return this.groups.updateCap(user, groupId, dto);
   }
 
   @Post(':groupId/leave')
