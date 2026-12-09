@@ -1,34 +1,58 @@
-import { AcademicYearController } from './academic_year.controller';
+import {
+  AcademicYearController,
+  AdminAcademicYearController,
+} from './academic_year.controller';
 import { AcademicYearService } from './academic_year.service';
 
-describe('AcademicYearController', () => {
+describe('academic year controllers', () => {
   const service = {
     create: jest.fn(),
     get: jest.fn(),
     update: jest.fn(),
   };
-  const controller = new AcademicYearController(
-    service as unknown as AcademicYearService,
-  );
+  const asService = service as unknown as AcademicYearService;
 
   beforeEach(() => jest.resetAllMocks());
 
-  it('delegates create', async () => {
-    const body = { year: '2026/27' };
-    service.create.mockResolvedValue(body);
+  describe('AcademicYearController (USOS, read only)', () => {
+    const controller = new AcademicYearController(asService);
 
-    await expect(controller.create(body as never)).resolves.toBe(body);
-    expect(service.create).toHaveBeenCalledWith(body);
+    it('decodes the year when getting', async () => {
+      const found = { year: '2026/27' };
+      service.get.mockResolvedValue(found);
+
+      await expect(controller.get('2026%2F27')).resolves.toBe(found);
+      expect(service.get).toHaveBeenCalledWith('2026/27');
+    });
+
+    it('does not expose write methods', () => {
+      expect(controller).not.toHaveProperty('create');
+      expect(controller).not.toHaveProperty('update');
+    });
   });
 
-  it('decodes the year when getting and updating', async () => {
-    service.get.mockResolvedValue({});
-    service.update.mockResolvedValue({});
+  describe('AdminAcademicYearController', () => {
+    const controller = new AdminAcademicYearController(asService);
 
-    await controller.get('2026%2F27');
-    await controller.update('2026%2F27', { is_active: true });
+    it('delegates create', async () => {
+      const body = { year: '2026/27' };
+      service.create.mockResolvedValue(body);
 
-    expect(service.get).toHaveBeenCalledWith('2026/27');
-    expect(service.update).toHaveBeenCalledWith('2026/27', { is_active: true });
+      await expect(controller.create(body as never)).resolves.toBe(body);
+      expect(service.create).toHaveBeenCalledWith(body);
+    });
+
+    it('decodes the year when getting and updating', async () => {
+      service.get.mockResolvedValue({});
+      service.update.mockResolvedValue({});
+
+      await controller.get('2026%2F27');
+      await controller.update('2026%2F27', { is_active: true });
+
+      expect(service.get).toHaveBeenCalledWith('2026/27');
+      expect(service.update).toHaveBeenCalledWith('2026/27', {
+        is_active: true,
+      });
+    });
   });
 });
