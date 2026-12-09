@@ -48,7 +48,7 @@ import { UserDBModule } from './users/users.module';
             UpdateGroupConstraints1765220600000,
             AddPreviousRoleToUsers1796603400002,
             AddStudentType1733500000000,
-            AddUserMaxProjectsAndFields1733707626000
+            AddUserMaxProjectsAndFields1733707626000,
           ],
           migrationsRun: true,
           migrationsTransactionMode: 'each',

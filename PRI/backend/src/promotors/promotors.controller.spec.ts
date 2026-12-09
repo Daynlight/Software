@@ -62,7 +62,9 @@ describe('PromotorsController', () => {
     const result = { maxProjects: 2, acceptedProjects: 1 };
     serviceMock.updateCapacity.mockResolvedValue(result);
 
-    await expect(controller.updateMyCapacity(user, dto)).resolves.toEqual(result);
+    await expect(controller.updateMyCapacity(user, dto)).resolves.toEqual(
+      result,
+    );
     expect(serviceMock.updateCapacity).toHaveBeenCalledWith(user.id, 2);
   });
 

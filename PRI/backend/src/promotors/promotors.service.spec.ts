@@ -663,17 +663,28 @@ describe('PromotorsService', () => {
 
   it('returns no leader id for a missing group', () => {
     expect(
-      (service as never as { getGroupLeaderId: (group: null) => string | undefined }).getGroupLeaderId(null),
+      (
+        service as never as {
+          getGroupLeaderId: (group: null) => string | undefined;
+        }
+      ).getGroupLeaderId(null),
     ).toBeUndefined();
   });
 
   describe('capacity and missing relations', () => {
     it('returns capacity and rejects missing or non-promotor users', async () => {
       usersMock.findById.mockResolvedValueOnce(null);
-      await expect(service.getCapacity('missing')).rejects.toThrow(NotFoundException);
+      await expect(service.getCapacity('missing')).rejects.toThrow(
+        NotFoundException,
+      );
 
-      usersMock.findById.mockResolvedValueOnce({ ...makePromotor(), role: UserRole.STUDENT });
-      await expect(service.getCapacity(promotorId)).rejects.toThrow(ForbiddenException);
+      usersMock.findById.mockResolvedValueOnce({
+        ...makePromotor(),
+        role: UserRole.STUDENT,
+      });
+      await expect(service.getCapacity(promotorId)).rejects.toThrow(
+        ForbiddenException,
+      );
 
       usersMock.findById.mockResolvedValue(makePromotor());
       groupsRepoMock.count.mockResolvedValue(1);
@@ -700,18 +711,18 @@ describe('PromotorsService', () => {
 
     it('rejects accepting when the request or promotor is missing', async () => {
       managerMock.findOne.mockResolvedValueOnce(null);
-      await expect(service.acceptRequest(requestId, promotorId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(NotFoundException);
 
       managerMock.findOne.mockImplementation((entity: unknown) => {
         if (entity === PromotorRequest) return makeRequest();
         if (entity === Group) return makeGroup();
         return null;
       });
-      await expect(service.acceptRequest(requestId, promotorId)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
@@ -771,9 +782,9 @@ describe('PromotorsService', () => {
           : Promise.resolve(null),
       );
 
-      await expect(service.acceptRequest(requestId, promotorId)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.acceptRequest(requestId, promotorId),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('handles missing groups and promotors when rejecting', async () => {

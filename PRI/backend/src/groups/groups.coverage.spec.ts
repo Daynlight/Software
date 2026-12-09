@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { User, UserRole } from '../database/users/users.entity';
 import { Group } from '../database/groups/groups.entity';
@@ -8,7 +12,6 @@ import {
   MemberRole,
 } from '../database/groups_members/groups_members.entity';
 import { JoinRequest } from '../database/join_requests/join-requests.entity';
-import { PromotorRequest } from '../database/promotor-request/promotor-request.entity';
 import { databaseEntities } from '../database/data-source';
 import { UsosSessionUser } from '../auth/usos/auth.types';
 import { clearDatabase } from '../../test/db';
@@ -388,7 +391,10 @@ describe('GroupsService coverage edge cases', () => {
     const leader = await user(1);
     const promotor = await user(2, UserRole.PROMOTOR);
     const group = await createGroup(leader);
-    await groups.update({ id: group.id }, { promotor_id: promotor.id, is_listed: true });
+    await groups.update(
+      { id: group.id },
+      { promotor_id: promotor.id, is_listed: true },
+    );
 
     const result = await service.search(session(promotor), {
       page: 1,
@@ -413,7 +419,6 @@ describe('GroupsService coverage edge cases', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-
   it('handles a missing group after publishing', async () => {
     const leader = await user(1);
     const group = await createGroup(leader);
@@ -432,13 +437,9 @@ describe('GroupsService coverage edge cases', () => {
       ),
       save: async (value: unknown) => value,
     };
-    const fake = new GroupsService(
-      groups,
-      members,
-      requests,
-      academicYears,
-      { transaction: async (cb: (m: never) => unknown) => cb(manager as never) } as never,
-    );
+    const fake = new GroupsService(groups, members, requests, academicYears, {
+      transaction: async (cb: (m: never) => unknown) => cb(manager as never),
+    } as never);
 
     await expect(
       fake.publishListing(session(leader), group.id),
@@ -449,18 +450,20 @@ describe('GroupsService coverage edge cases', () => {
     const error = new QueryFailedError('q', [], { code: '23505' } as never);
 
     expect(() =>
-      (service as never as {
-        rethrowUnique: (cause: unknown, message: string) => void;
-      }).rethrowUnique(error, 'duplikat'),
+      (
+        service as never as {
+          rethrowUnique: (cause: unknown, message: string) => void;
+        }
+      ).rethrowUnique(error, 'duplikat'),
     ).toThrow(ConflictException);
     expect(() =>
-      (service as never as {
-        rethrowUnique: (cause: unknown, message: string) => void;
-      }).rethrowUnique(new Error('other'), 'x'),
+      (
+        service as never as {
+          rethrowUnique: (cause: unknown, message: string) => void;
+        }
+      ).rethrowUnique(new Error('other'), 'x'),
     ).not.toThrow();
   });
-
-
 
   it('uses warning defaults and updates without a leader record', async () => {
     const leader = await user(1);
@@ -505,9 +508,12 @@ describe('GroupsService coverage edge cases', () => {
       requests,
       academicYears,
       {
-        manager: { findOne: async (entity: unknown) =>
-          entity === GroupMember ? membership : null },
-        transaction: async (cb: (m: never) => unknown) => cb(updateManager as never),
+        manager: {
+          findOne: async (entity: unknown) =>
+            entity === GroupMember ? membership : null,
+        },
+        transaction: async (cb: (m: never) => unknown) =>
+          cb(updateManager as never),
       } as never,
     );
 
@@ -522,7 +528,11 @@ describe('GroupsService coverage edge cases', () => {
     const group = await createGroup(leader);
     await groups.update({ id: group.id }, { promotor_id: promotor.id });
     const fakeGroups = {
-      findOne: async () => ({ ...group, promotor_id: promotor.id, updated_at: null }),
+      findOne: async () => ({
+        ...group,
+        promotor_id: promotor.id,
+        updated_at: null,
+      }),
     } as never;
     const fakeService = new GroupsService(
       fakeGroups,

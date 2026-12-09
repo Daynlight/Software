@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class LockGroupsOnPromotorAcceptance1733300000000
-  implements MigrationInterface
-{
+export class LockGroupsOnPromotorAcceptance1733300000000 implements MigrationInterface {
   name = 'LockGroupsOnPromotorAcceptance1733300000000';
 
   private async hasLegacyAcceptedStatus(

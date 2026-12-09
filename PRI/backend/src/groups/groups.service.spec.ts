@@ -163,7 +163,10 @@ describe('GroupsService', () => {
       service.publishListing(sessionUser(otherStudent), group.id),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    const published = await service.publishListing(sessionUser(leader), group.id);
+    const published = await service.publishListing(
+      sessionUser(leader),
+      group.id,
+    );
 
     expect(published.isListed).toBe(true);
     const market = await service.search(sessionUser(otherStudent), {

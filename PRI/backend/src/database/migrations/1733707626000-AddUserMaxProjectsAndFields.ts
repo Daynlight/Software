@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddUserMaxProjectsAndFields1733707626000
-  implements MigrationInterface
-{
+export class AddUserMaxProjectsAndFields1733707626000 implements MigrationInterface {
   name = 'AddUserMaxProjectsAndFields1733707626000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

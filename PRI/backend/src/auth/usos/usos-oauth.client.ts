@@ -113,9 +113,10 @@ export class UsosOAuthClient {
             ? { 'Content-Type': 'application/x-www-form-urlencoded' }
             : {}),
         },
-        body: Object.keys(body).length > 0
-          ? new URLSearchParams(body).toString()
-          : undefined,
+        body:
+          Object.keys(body).length > 0
+            ? new URLSearchParams(body).toString()
+            : undefined,
         signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
       });
 

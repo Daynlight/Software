@@ -204,9 +204,9 @@ describe('AuthService', () => {
         const { service, users } = createService();
         users.findById.mockResolvedValue(null);
 
-        await expect(service.getCurrentUser(sessionUser)).rejects.toBeInstanceOf(
-          UnauthorizedException,
-        );
+        await expect(
+          service.getCurrentUser(sessionUser),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
         await expect(
           service.selectStudentType(dbUser.id, StudentType.DZIENNY),
         ).rejects.toBeInstanceOf(UnauthorizedException);
@@ -216,7 +216,9 @@ describe('AuthService', () => {
         const { service, users } = createService();
         users.findById.mockResolvedValue({ ...dbUser, student_type: null });
 
-        await expect(service.getCurrentUser(sessionUser)).resolves.toMatchObject({
+        await expect(
+          service.getCurrentUser(sessionUser),
+        ).resolves.toMatchObject({
           studentType: null,
         });
       });
