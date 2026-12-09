@@ -1,4 +1,4 @@
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import { UserRole } from '../database/users/users.entity';
 import { GroupsController } from './groups.controller';
 import { GroupsService } from './groups.service';
@@ -46,6 +46,7 @@ function createController() {
     update: jest.fn().mockResolvedValue({ id: 'group-1' }),
     publishListing: jest.fn().mockResolvedValue({ id: 'group-1' }),
     leave: jest.fn().mockResolvedValue(undefined),
+    updateCap: jest.fn().mockResolvedValue({ id: 'group-1' }),
   };
 
   return {
@@ -119,12 +120,23 @@ describe('GroupsController', () => {
     expect(service.leave).toHaveBeenCalledWith(user, 'group-1');
   });
 
+<<<<<<< HEAD
   it('delegates publishing a group listing', async () => {
     const { controller, service } = createController();
 
     await controller.publishListing(user, 'group-1');
 
     expect(service.publishListing).toHaveBeenCalledWith(user, 'group-1');
+=======
+  it('delegates updating the group cap', async () => {
+    const { controller, service } = createController();
+
+    await controller.updateCap(user, 'group-1', { maxMembers: 5 });
+
+    expect(service.updateCap).toHaveBeenCalledWith(user, 'group-1', {
+      maxMembers: 5,
+    });
+>>>>>>> dev
   });
 
   it('delegates rejecting a request', async () => {

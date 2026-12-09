@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Group } from '../database/groups/groups.entity';
 import {
   JoinRequest,
@@ -29,8 +29,6 @@ export interface PromotorRequestView {
   promotorEmail: string | null;
   status: PromotorRequestStatus;
   message: string | null;
-  promotorRespondedAt: Date | null;
-  groupRespondedAt: Date | null;
   createdAt: Date;
 }
 
@@ -61,8 +59,6 @@ export class PromotorsService {
       promotorEmail: req.promotor?.email ?? null,
       status: req.status,
       message: req.message ?? null,
-      promotorRespondedAt: req.promotor_responded_at ?? null,
-      groupRespondedAt: req.group_responded_at ?? null,
       createdAt: req.created_at,
     };
   }
@@ -220,22 +216,19 @@ export class PromotorsService {
           );
         }
 
-        const existingActiveToPromotor = await manager.findOne(
+        const existingPendingToPromotor = await manager.findOne(
           PromotorRequest,
           {
             where: {
               group_id: groupId,
               promotor_id: promotorId,
-              status: In([
-                PromotorRequestStatus.PENDING,
-                PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
-              ]),
+              status: PromotorRequestStatus.PENDING,
             },
           },
         );
-        if (existingActiveToPromotor) {
+        if (existingPendingToPromotor) {
           throw new ConflictException(
-            'Grupa ma już aktywne zgłoszenie do tego promotora.',
+            'Grupa ma już oczekujące zgłoszenie do tego promotora.',
           );
         }
 
@@ -254,8 +247,6 @@ export class PromotorsService {
           created_by_id: actorUserId,
           status: PromotorRequestStatus.PENDING,
           message: null,
-          promotor_responded_at: null,
-          group_responded_at: null,
         });
         const saved = await manager.save(PromotorRequest, request);
 
@@ -272,8 +263,6 @@ export class PromotorsService {
       promotorEmail: promotor.email,
       status: saved.status,
       message: saved.message ?? null,
-      promotorRespondedAt: saved.promotor_responded_at ?? null,
-      groupRespondedAt: saved.group_responded_at ?? null,
       createdAt: saved.created_at,
     };
   }
@@ -282,9 +271,9 @@ export class PromotorsService {
   async acceptRequest(
     requestId: string,
     actorUserId: string,
-    message?: string | null,
+    message?: string,
   ): Promise<PromotorRequestView> {
-    const trimmedMessage = message?.trim() || null;
+    const trimmedMessage = message?.trim();
 
     const { req, promotor, group } = await this.dataSource.transaction(
       async (manager) => {
@@ -354,7 +343,6 @@ export class PromotorsService {
         await manager.save(Group, groupEntity);
 
         lockedReq.status = PromotorRequestStatus.ACCEPTED;
-        lockedReq.promotor_responded_at = acceptedAt;
         if (trimmedMessage) {
           lockedReq.message = trimmedMessage;
         }
@@ -384,7 +372,6 @@ export class PromotorsService {
             {
               status: PromotorRequestStatus.REJECTED,
               message: 'Promotor nie przyjmuje więcej projektów',
-              promotor_responded_at: acceptedAt,
             },
           );
         }
@@ -395,123 +382,14 @@ export class PromotorsService {
           .from(PromotorRequest)
           .where('group_id = :groupId', { groupId: lockedReq.group_id })
           .andWhere('id != :requestId', { requestId: lockedReq.id })
-          .andWhere('status IN (:...statuses)', {
-            statuses: [
-              PromotorRequestStatus.PENDING,
-              PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
-            ],
+          .andWhere('status = :status', {
+            status: PromotorRequestStatus.PENDING,
           })
           .execute();
 
         return {
           req: updatedReq,
           promotor,
-          group: groupEntity,
-        };
-      },
-    );
-
-    req.promotor = promotor ?? undefined;
-    req.group = group ?? undefined;
-
-    return this.toRequestView(req);
-  }
-
-  /** Obsługuje zgłoszenia oczekujące na potwierdzenie sprzed zmiany procesu. */
-  async confirmRequest(
-    requestId: string,
-    actorUserId: string,
-  ): Promise<PromotorRequestView> {
-    const { req, promotor, group } = await this.dataSource.transaction(
-      async (manager) => {
-        const requestRef = await manager.findOne(PromotorRequest, {
-          where: { id: requestId },
-        });
-
-        if (!requestRef) {
-          throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
-        }
-
-        const groupEntity = await manager.findOne(Group, {
-          where: { id: requestRef.group_id },
-          relations: ['leader'],
-          lock: { mode: 'pessimistic_write' },
-        });
-
-        if (!groupEntity) {
-          throw new NotFoundException('Grupa nie istnieje.');
-        }
-
-        const lockedReq = await manager
-          .getRepository(PromotorRequest)
-          .createQueryBuilder('req')
-          .setLock('pessimistic_write')
-          .where('req.id = :requestId', { requestId })
-          .getOne();
-
-        if (!lockedReq) {
-          throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
-        }
-
-        const leaderId = this.getGroupLeaderId(groupEntity);
-        if (!leaderId || leaderId !== actorUserId) {
-          throw new ForbiddenException(
-            'Tylko lider grupy może potwierdzić wybór promotora.',
-          );
-        }
-
-        if (lockedReq.status !== PromotorRequestStatus.ACCEPTED_BY_PROMOTOR) {
-          throw new ConflictException(
-            'Można potwierdzić wyłącznie zgłoszenie zaakceptowane przez promotora.',
-          );
-        }
-
-        if (groupEntity.promotor_id) {
-          throw new ConflictException('Grupa ma już przypisanego promotora.');
-        }
-
-        groupEntity.promotor_id = lockedReq.promotor_id;
-        await manager.save(Group, groupEntity);
-
-        const confirmedAt = new Date();
-        lockedReq.status = PromotorRequestStatus.ACCEPTED;
-        lockedReq.group_responded_at = confirmedAt;
-        const updatedReq = await manager.save(PromotorRequest, lockedReq);
-
-        await manager.update(
-          JoinRequest,
-          {
-            group_id: lockedReq.group_id,
-            status: JoinRequestStatus.PENDING,
-          },
-          {
-            status: JoinRequestStatus.CANCELLED,
-            decided_by: actorUserId,
-            decided_at: confirmedAt,
-          },
-        );
-
-        await manager
-          .createQueryBuilder()
-          .delete()
-          .from(PromotorRequest)
-          .where('group_id = :groupId', { groupId: lockedReq.group_id })
-          .andWhere('id != :requestId', { requestId: lockedReq.id })
-          .andWhere('status IN (:...statuses)', {
-            statuses: [
-              PromotorRequestStatus.PENDING,
-              PromotorRequestStatus.ACCEPTED_BY_PROMOTOR,
-            ],
-          })
-          .execute();
-
-        const promotorEntity = await this.usersService.findById(
-          lockedReq.promotor_id,
-        );
-
-        return {
-          req: updatedReq,
-          promotor: promotorEntity,
           group: groupEntity,
         };
       },
@@ -548,49 +426,28 @@ export class PromotorsService {
           throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
         }
 
-        const groupEntity = await manager.findOne(Group, {
-          where: { id: lockedReq.group_id },
-          relations: ['leader'],
-        });
-        const leaderId = this.getGroupLeaderId(groupEntity);
-
-        const isPromotorRejectingPending =
-          lockedReq.promotor_id === actorUserId &&
-          lockedReq.status === PromotorRequestStatus.PENDING;
-
-        const isLeaderDecliningAccepted =
-          Boolean(leaderId) &&
-          leaderId === actorUserId &&
-          lockedReq.status === PromotorRequestStatus.ACCEPTED_BY_PROMOTOR;
-
-        if (!isPromotorRejectingPending && !isLeaderDecliningAccepted) {
-          if (
-            lockedReq.status !== PromotorRequestStatus.PENDING &&
-            lockedReq.status !== PromotorRequestStatus.ACCEPTED_BY_PROMOTOR
-          ) {
-            throw new ConflictException(
-              'Zgłoszenie nie może zostać odrzucone w obecnym statusie.',
-            );
-          }
+        if (lockedReq.promotor_id !== actorUserId) {
           throw new ForbiddenException(
-            'Brak uprawnień do odrzucenia tego zgłoszenia.',
+            'Tylko wskazany promotor może odrzucić to zgłoszenie.',
           );
         }
 
-        const now = new Date();
-        lockedReq.status = PromotorRequestStatus.REJECTED;
-        lockedReq.message = trimmedMessage;
-        if (isPromotorRejectingPending) {
-          lockedReq.promotor_responded_at = now;
-        } else {
-          lockedReq.group_responded_at = now;
+        if (lockedReq.status !== PromotorRequestStatus.PENDING) {
+          throw new ConflictException(
+            'Można odrzucić wyłącznie zgłoszenie oczekujące.',
+          );
         }
 
+        lockedReq.status = PromotorRequestStatus.REJECTED;
+        lockedReq.message = trimmedMessage;
         const savedReq = await manager.save(PromotorRequest, lockedReq);
 
         const promotorEntity = await this.usersService.findById(
           savedReq.promotor_id,
         );
+        const groupEntity = await manager.findOne(Group, {
+          where: { id: savedReq.group_id },
+        });
 
         return {
           req: savedReq,
@@ -619,7 +476,16 @@ export class PromotorsService {
       throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
     }
 
-    const leaderId = this.getGroupLeaderId(req.group);
+    const groupRecord = req.group as unknown as {
+      leader?: { id?: string };
+      leader_id?: string;
+      leaderId?: string;
+    } | null;
+    const leaderId =
+      groupRecord?.leader?.id ??
+      groupRecord?.leader_id ??
+      groupRecord?.leaderId;
+
     if (!leaderId || leaderId !== actorUserId) {
       throw new ForbiddenException(
         'Tylko lider grupy może anulować zgłoszenie do promotora.',

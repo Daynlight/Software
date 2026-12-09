@@ -1,5 +1,5 @@
 import { PromotorRequestStatus } from '../database/promotor-request/promotor-request.entity';
-import { UsosSessionUser } from '../auth/auth.types';
+import { UsosSessionUser } from '../auth/usos/auth.types';
 import {
   CreatePromotorRequestDto,
   PromotorsController,
@@ -71,7 +71,10 @@ describe('PromotorsController', () => {
 
     await controller.listPromotorRequests(user);
 
-    expect(serviceMock.listPromotorRequests).toHaveBeenCalledWith(user.id, undefined);
+    expect(serviceMock.listPromotorRequests).toHaveBeenCalledWith(
+      user.id,
+      undefined,
+    );
   });
 
   it('GET /promotors/requests przekazuje filtr statusu', async () => {
@@ -89,7 +92,9 @@ describe('PromotorsController', () => {
     const result = [{ id: requestId }];
     serviceMock.listGroupRequests.mockResolvedValue(result);
 
-    await expect(controller.listGroupRequests(groupId)).resolves.toEqual(result);
+    await expect(controller.listGroupRequests(groupId)).resolves.toEqual(
+      result,
+    );
     expect(serviceMock.listGroupRequests).toHaveBeenCalledWith(groupId);
   });
 
@@ -98,24 +103,40 @@ describe('PromotorsController', () => {
     const result = { id: requestId, status: PromotorRequestStatus.PENDING };
     serviceMock.createRequest.mockResolvedValue(result);
 
-    await expect(controller.createRequest(user, groupId, dto)).resolves.toEqual(result);
-    expect(serviceMock.createRequest).toHaveBeenCalledWith(groupId, promotorId, user.id);
+    await expect(controller.createRequest(user, groupId, dto)).resolves.toEqual(
+      result,
+    );
+    expect(serviceMock.createRequest).toHaveBeenCalledWith(
+      groupId,
+      promotorId,
+      user.id,
+    );
   });
 
   it('POST /promotors/requests/:requestId/accept przekazuje aktualnego uzytkownika', async () => {
     const result = { id: requestId, status: PromotorRequestStatus.ACCEPTED };
     serviceMock.acceptRequest.mockResolvedValue(result);
 
-    await expect(controller.acceptRequest(user, requestId)).resolves.toEqual(result);
-    expect(serviceMock.acceptRequest).toHaveBeenCalledWith(requestId, user.id, undefined);
+    await expect(controller.acceptRequest(user, requestId)).resolves.toEqual(
+      result,
+    );
+    expect(serviceMock.acceptRequest).toHaveBeenCalledWith(
+      requestId,
+      user.id,
+      undefined,
+    );
   });
 
   it('POST /promotors/requests/:requestId/reject przekazuje powod odrzucenia', async () => {
-    const dto = { message: 'Projekt poza zakresem' } as RejectPromotorRequestDto;
+    const dto = {
+      message: 'Projekt poza zakresem',
+    } as RejectPromotorRequestDto;
     const result = { id: requestId, status: PromotorRequestStatus.REJECTED };
     serviceMock.rejectRequest.mockResolvedValue(result);
 
-    await expect(controller.rejectRequest(user, requestId, dto)).resolves.toEqual(result);
+    await expect(
+      controller.rejectRequest(user, requestId, dto),
+    ).resolves.toEqual(result);
     expect(serviceMock.rejectRequest).toHaveBeenCalledWith(
       requestId,
       user.id,
@@ -127,7 +148,9 @@ describe('PromotorsController', () => {
     const result = { cancelled: true, id: requestId };
     serviceMock.cancelRequest.mockResolvedValue(result);
 
-    await expect(controller.cancelRequest(user, requestId)).resolves.toEqual(result);
+    await expect(controller.cancelRequest(user, requestId)).resolves.toEqual(
+      result,
+    );
     expect(serviceMock.cancelRequest).toHaveBeenCalledWith(requestId, user.id);
   });
 

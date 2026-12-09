@@ -23,17 +23,13 @@ async function sendDecisionApi(
       ? `/api/promotors/requests/${requestId}/accept`
       : `/api/promotors/requests/${requestId}/reject`;
 
-  const shouldSendBody = action === "reject" || Boolean(message);
+  const hasBody = action === "reject" || Boolean(message);
 
   const response = await fetch(endpoint, {
     method: "POST",
     credentials: "include",
-    ...(shouldSendBody
-      ? {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
-        }
-      : {}),
+    headers: hasBody ? { "Content-Type": "application/json" } : undefined,
+    body: hasBody ? JSON.stringify({ message }) : undefined,
   });
 
   if (!response.ok) {

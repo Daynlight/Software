@@ -97,7 +97,11 @@ describe("PromotorRequestsInbox", () => {
 
     expect(
       await screen.findByText(
+<<<<<<< HEAD
         "Zgłoszenie zostało zaakceptowane. Grupa została zablokowana.",
+=======
+        "Zgłoszenie zostało zaakceptowane.",
+>>>>>>> dev
       ),
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(

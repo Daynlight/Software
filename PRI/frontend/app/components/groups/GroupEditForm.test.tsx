@@ -25,6 +25,9 @@ function group(): GroupSummary {
     createdAt: "2026-11-23T10:00:00.000Z",
     isMember: true,
     myRequestStatus: "ACCEPTED",
+    academicMinMembers: 1,
+    academicMaxMembers: 6,
+    groupMaxMembers: null,
   };
 }
 
@@ -98,6 +101,98 @@ describe("GroupEditForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
 
     expect(screen.getByLabelText("Opis projektu")).toHaveFocus();
+  });
+
+
+  it("validates the group cap and focuses the cap field", () => {
+    render(
+      <GroupEditForm
+        group={{ ...group(), academicMinMembers: 5 }}
+        onCancel={jest.fn()}
+        onUpdated={jest.fn()}
+      />,
+    );
+
+    const cap = screen.getByLabelText("Maksymalna liczba członków grupy");
+
+    fireEvent.change(cap, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(screen.getByText(/Podaj maksymalną liczbę/)).toBeInTheDocument();
+    expect(cap).toHaveFocus();
+
+    fireEvent.change(cap, { target: { value: "3.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(screen.getByText(/liczbą całkowitą/)).toBeInTheDocument();
+
+    fireEvent.change(cap, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(screen.getByText(/obecna liczba członków/)).toBeInTheDocument();
+
+    fireEvent.change(cap, { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(screen.getByText(/minimum roku akademickiego/)).toBeInTheDocument();
+
+    fireEvent.change(cap, { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(screen.getByText(/maksimum roku akademickiego/)).toBeInTheDocument();
+    expect(updateGroupMock).not.toHaveBeenCalled();
+  });
+
+  it("sends a changed cap and clears it at the academic maximum", async () => {
+    updateGroupMock.mockResolvedValue(group());
+    const { rerender } = render(
+      <GroupEditForm
+        group={{ ...group(), groupMaxMembers: 4, maxMembers: 4 }}
+        onCancel={jest.fn()}
+        onUpdated={jest.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Maksymalna liczba członków grupy"), {
+      target: { value: "5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() =>
+      expect(updateGroupMock).toHaveBeenLastCalledWith(
+        "group-1",
+        expect.objectContaining({ maxMembers: 5 }),
+      ),
+    );
+
+    rerender(
+      <GroupEditForm
+        group={{ ...group(), groupMaxMembers: 4, maxMembers: 4 }}
+        onCancel={jest.fn()}
+        onUpdated={jest.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Maksymalna liczba członków grupy"), {
+      target: { value: "6" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() =>
+      expect(updateGroupMock).toHaveBeenLastCalledWith(
+        "group-1",
+        expect.objectContaining({ maxMembers: null }),
+      ),
+    );
+  });
+
+
+  it("uses defaults when academic limits are absent", () => {
+    render(
+      <GroupEditForm
+        group={{
+          ...group(),
+          academicMinMembers: undefined,
+          academicMaxMembers: undefined,
+        }}
+        onCancel={jest.fn()}
+        onUpdated={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Limit roku akademickiego/)).toBeInTheDocument();
   });
 
   it("shows API and fallback errors", async () => {

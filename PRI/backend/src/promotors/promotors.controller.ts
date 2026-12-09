@@ -1,17 +1,13 @@
 import {
-  BadRequestException,
   Body,
-  ConflictException,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
-  Patch,
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -29,16 +25,13 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
-import { CurrentUser } from '../auth/current-user.decorator';
-import { UsosSessionUser } from '../auth/auth.types';
-import { SessionGuard } from '../auth/session.guard';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { CurrentUser } from '../auth/usos/current-user.decorator';
+import { UsosSessionUser } from '../auth/usos/auth.types';
+import { SessionGuard } from '../auth/usos/session.guard';
 import { PromotorRequestStatus } from '../database/promotor-request/promotor-request.entity';
 import { UpdatePromotorCapacityDto } from './dto/update-promotor-capacity.dto';
-import {
-  PromotorRequestView,
-  PromotorsService,
-} from './promotors.service';
+import { PromotorRequestView, PromotorsService } from './promotors.service';
 import { PromotorCapacity, PromotorSummary } from './promotors.types';
 
 export class CreatePromotorRequestDto {
@@ -49,6 +42,7 @@ export class CreatePromotorRequestDto {
 export class AcceptPromotorRequestDto {
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   message?: string;
 }
 
@@ -78,16 +72,22 @@ export class PromotorsController {
   @ApiOperation({ summary: 'Pobierz limit projektów promotora' })
   @ApiOkResponse({ description: 'Limit i liczba prowadzonych projektów' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
-  getMyCapacity(@CurrentUser() user: UsosSessionUser): Promise<PromotorCapacity> {
+  getMyCapacity(
+    @CurrentUser() user: UsosSessionUser,
+  ): Promise<PromotorCapacity> {
     return this.promotorsService.getCapacity(user.id);
   }
 
   @Patch('me/capacity')
   @ApiOperation({ summary: 'Zmień limit projektów promotora' })
-  @ApiOkResponse({ description: 'Zapisany limit i liczba prowadzonych projektów' })
+  @ApiOkResponse({
+    description: 'Zapisany limit i liczba prowadzonych projektów',
+  })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest promotorem' })
-  @ApiBadRequestResponse({ description: 'Limit musi być nieujemną liczbą całkowitą' })
+  @ApiBadRequestResponse({
+    description: 'Limit musi być nieujemną liczbą całkowitą',
+  })
   updateMyCapacity(
     @CurrentUser() user: UsosSessionUser,
     @Body() dto: UpdatePromotorCapacityDto,
@@ -96,7 +96,9 @@ export class PromotorsController {
   }
 
   @Get('requests')
-  @ApiOperation({ summary: 'Pobierz zgłoszenia przypisane do zalogowanego promotora' })
+  @ApiOperation({
+    summary: 'Pobierz zgłoszenia przypisane do zalogowanego promotora',
+  })
   @ApiQuery({
     name: 'status',
     required: false,
@@ -106,7 +108,10 @@ export class PromotorsController {
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   listPromotorRequests(
     @CurrentUser() user: UsosSessionUser,
-    @Query('status', new ParseEnumPipe(PromotorRequestStatus, { optional: true }))
+    @Query(
+      'status',
+      new ParseEnumPipe(PromotorRequestStatus, { optional: true }),
+    )
     status?: PromotorRequestStatus,
   ): Promise<PromotorRequestView[]> {
     return this.promotorsService.listPromotorRequests(user.id, status);
@@ -130,10 +135,12 @@ export class PromotorsController {
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
   @ApiNotFoundResponse({ description: 'Grupa lub promotor nie istnieje' })
-  @ApiBadRequestResponse({ description: 'Wskazany użytkownik nie jest promotorem' })
+  @ApiBadRequestResponse({
+    description: 'Wskazany użytkownik nie jest promotorem',
+  })
   @ApiConflictResponse({
     description:
-      'Grupa ma już aktywne zgłoszenie do promotora lub promotor osiągnął limit projektów',
+      'Grupa ma już oczekujące zgłoszenie lub promotor osiągnął limit projektów',
   })
   createRequest(
     @CurrentUser() user: UsosSessionUser,
@@ -149,10 +156,16 @@ export class PromotorsController {
 
   @Post('requests/:requestId/accept')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zaakceptuj zgłoszenie i przypisz promotora do grupy' })
-  @ApiOkResponse({ description: 'Promotor został przypisany, a grupa zablokowana' })
+  @ApiOperation({
+    summary: 'Zaakceptuj zgłoszenie i przypisz promotora do grupy',
+  })
+  @ApiOkResponse({
+    description: 'Promotor został przypisany, a grupa zablokowana',
+  })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
-  @ApiForbiddenResponse({ description: 'Użytkownik nie jest przypisanym promotorem' })
+  @ApiForbiddenResponse({
+    description: 'Użytkownik nie jest przypisanym promotorem',
+  })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
   @ApiConflictResponse({
     description:
@@ -163,49 +176,48 @@ export class PromotorsController {
     @Param('requestId', ParseUUIDPipe) requestId: string,
     @Body() dto?: AcceptPromotorRequestDto,
   ): Promise<PromotorRequestView> {
-    return this.promotorsService.acceptRequest(requestId, user.id, dto?.message);
-  }
-
-  @Post('requests/:requestId/confirm')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Zakończ starsze zgłoszenie oczekujące na potwierdzenie grupy' })
-  @ApiOkResponse({ description: 'Promotor został przypisany do grupy' })
-  @ApiUnauthorizedResponse({ description: 'Brak sesji' })
-  @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
-  @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu ACCEPTED_BY_PROMOTOR' })
-  confirmRequest(
-    @CurrentUser() user: UsosSessionUser,
-    @Param('requestId', ParseUUIDPipe) requestId: string,
-  ): Promise<PromotorRequestView> {
-    return this.promotorsService.confirmRequest(requestId, user.id);
+    return this.promotorsService.acceptRequest(
+      requestId,
+      user.id,
+      dto?.message,
+    );
   }
 
   @Post('requests/:requestId/reject')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Odrzuć zgłoszenie przez promotora lub propozycję przez lidera grupy' })
+  @ApiOperation({ summary: 'Odrzuć zgłoszenie grupy przez promotora' })
   @ApiOkResponse({ description: 'Zgłoszenie zostało odrzucone' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
-  @ApiForbiddenResponse({ description: 'Brak uprawnień do odrzucenia zgłoszenia' })
+  @ApiForbiddenResponse({
+    description: 'Użytkownik nie jest przypisanym promotorem',
+  })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiBadRequestResponse({ description: 'Wiadomość z powodem odrzucenia jest wymagana' })
-  @ApiConflictResponse({ description: 'Zgłoszenie nie może zostać odrzucone w obecnym statusie' })
+  @ApiBadRequestResponse({
+    description: 'Wiadomość z powodem odrzucenia jest wymagana',
+  })
+  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
   rejectRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,
     @Body() dto: RejectPromotorRequestDto,
   ): Promise<PromotorRequestView> {
-    return this.promotorsService.rejectRequest(requestId, user.id, dto?.message);
+    return this.promotorsService.rejectRequest(
+      requestId,
+      user.id,
+      dto?.message,
+    );
   }
 
   @Post('requests/:requestId/cancel')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Anuluj i usuń oczekujące zgłoszenie grupy do promotora' })
+  @ApiOperation({
+    summary: 'Anuluj i usuń oczekujące zgłoszenie grupy do promotora',
+  })
   @ApiOkResponse({ description: 'Zgłoszenie zostało usunięte' })
   @ApiUnauthorizedResponse({ description: 'Brak sesji' })
   @ApiForbiddenResponse({ description: 'Użytkownik nie jest liderem grupy' })
   @ApiNotFoundResponse({ description: 'Zgłoszenie nie istnieje' })
-  @ApiConflictResponse({ description: 'Można anulować wyłącznie oczekujące zgłoszenie' })
+  @ApiConflictResponse({ description: 'Zgłoszenie nie ma statusu PENDING' })
   cancelRequest(
     @CurrentUser() user: UsosSessionUser,
     @Param('requestId', ParseUUIDPipe) requestId: string,

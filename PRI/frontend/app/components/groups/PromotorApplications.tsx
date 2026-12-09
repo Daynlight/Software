@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   cancelRequest,
   fetchGroupRequests,
@@ -37,47 +37,6 @@ function formatDate(value: string): string {
   });
 }
 
-async function confirmPromotorApi(requestId: string): Promise<void> {
-  const response = await fetch(`/api/promotors/requests/${requestId}/confirm`, {
-    method: "POST",
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const errorMessage =
-      typeof payload?.message === "string"
-        ? payload.message
-        : Array.isArray(payload?.message)
-          ? payload.message.join(", ")
-          : "Nie udało się potwierdzić wyboru promotora.";
-    throw new Error(errorMessage);
-  }
-}
-
-async function declinePromotorApi(
-  requestId: string,
-  message: string,
-): Promise<void> {
-  const response = await fetch(`/api/promotors/requests/${requestId}/reject`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message }),
-  });
-
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const errorMessage =
-      typeof payload?.message === "string"
-        ? payload.message
-        : Array.isArray(payload?.message)
-          ? payload.message.join(", ")
-          : "Nie udało się odrzucić akceptacji promotora.";
-    throw new Error(errorMessage);
-  }
-}
-
 export default function PromotorApplications({
   groupId,
   groupName,
@@ -90,13 +49,6 @@ export default function PromotorApplications({
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [reloadKey, setReloadKey] = useState(0);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [decliningRequest, setDecliningRequest] = useState<PromotorRequest | null>(
-    null,
-  );
-  const [declineReason, setDeclineReason] = useState("");
-  const [declineError, setDeclineError] = useState<string | null>(null);
-  const [submittingDecline, setSubmittingDecline] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -128,9 +80,6 @@ export default function PromotorApplications({
   function open(next: View) {
     setMessage(null);
     setCancelError(null);
-    setDecliningRequest(null);
-    setDeclineReason("");
-    setDeclineError(null);
     setView(next);
   }
 
@@ -146,68 +95,6 @@ export default function PromotorApplications({
       setCancelError("Nie udało się anulować zgłoszenia.");
     } finally {
       setCancellingId(null);
-      reload();
-    }
-  }
-
-  async function handleConfirm(request: PromotorRequest) {
-    setConfirmingId(request.id);
-    setCancelError(null);
-    setMessage(null);
-
-    try {
-      await confirmPromotorApi(request.id);
-      setMessage(
-        `Wybrano promotora: ${request.promotorName}. Zgłoszenie zostało ostatecznie potwierdzone.`,
-      );
-      setDecliningRequest(null);
-    } catch (cause) {
-      setCancelError(
-        cause instanceof Error
-          ? cause.message
-          : "Nie udało się potwierdzić wyboru promotora.",
-      );
-    } finally {
-      setConfirmingId(null);
-      reload();
-    }
-  }
-
-  function startDecline(request: PromotorRequest) {
-    setDecliningRequest(request);
-    setDeclineReason("");
-    setDeclineError(null);
-    setCancelError(null);
-    setMessage(null);
-  }
-
-  async function handleDeclineSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!decliningRequest) return;
-
-    const trimmed = declineReason.trim();
-    if (!trimmed) {
-      setDeclineError("Podaj powód odrzucenia propozycji promotora.");
-      return;
-    }
-
-    setSubmittingDecline(true);
-    setDeclineError(null);
-    setCancelError(null);
-
-    try {
-      await declinePromotorApi(decliningRequest.id, trimmed);
-      setMessage("Odrzucono akceptację promotora.");
-      setDecliningRequest(null);
-      setDeclineReason("");
-    } catch (cause) {
-      setDeclineError(
-        cause instanceof Error
-          ? cause.message
-          : "Nie udało się odrzucić akceptacji promotora.",
-      );
-    } finally {
-      setSubmittingDecline(false);
       reload();
     }
   }
@@ -290,57 +177,6 @@ export default function PromotorApplications({
               </p>
             )}
 
-            {decliningRequest && (
-              <form
-                onSubmit={handleDeclineSubmit}
-                className="mt-4 max-w-[640px] space-y-3 border border-border bg-surface p-4"
-              >
-                <label
-                  htmlFor="decline-promotor-reason"
-                  className="block text-sm font-medium"
-                >
-                  Powód odrzucenia akceptacji promotora ({decliningRequest.promotorName})
-                </label>
-                <textarea
-                  id="decline-promotor-reason"
-                  rows={3}
-                  maxLength={1000}
-                  value={declineReason}
-                  onChange={(e) => {
-                    setDeclineReason(e.target.value);
-                    if (declineError) setDeclineError(null);
-                  }}
-                  className="w-full rounded-lg border border-field bg-white px-4 py-2 font-inter text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                />
-                {declineError && (
-                  <p role="alert" className="text-sm text-danger">
-                    {declineError}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="submit"
-                    disabled={submittingDecline}
-                    className="rounded-[2px] bg-primary px-5 py-[11px] text-[15px] font-semibold leading-5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
-                  >
-                    {submittingDecline ? "Zapisywanie…" : "Potwierdź odrzucenie"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submittingDecline}
-                    onClick={() => {
-                      setDecliningRequest(null);
-                      setDeclineReason("");
-                      setDeclineError(null);
-                    }}
-                    className={linkButton}
-                  >
-                    Anuluj
-                  </button>
-                </div>
-              </form>
-            )}
-
             {status === "loading" && (
               <p role="status" className="mt-4 text-muted">
                 Pobieranie zgłoszeń…
@@ -369,7 +205,7 @@ export default function PromotorApplications({
 
             {status === "ready" && requests.length + drafts.length > 0 && (
               <div className="mt-1 overflow-x-auto">
-                <table className="w-full min-w-[664px] table-fixed text-left text-[13px] leading-[19px]">
+                <table className="w-full min-w-[648px] table-fixed text-left text-[13px] leading-[19px]">
                   <thead className="bg-alt text-xs leading-[18px]">
                     <tr>
                       <th scope="col" className="w-36 px-[10px] py-[13px] font-medium">
@@ -384,7 +220,7 @@ export default function PromotorApplications({
                       <th scope="col" className="px-[10px] font-medium">
                         Uwagi promotora
                       </th>
-                      <th scope="col" className="w-44 px-[10px] font-medium">
+                      <th scope="col" className="px-[10px] font-medium">
                         Akcja
                       </th>
                     </tr>
@@ -408,7 +244,7 @@ export default function PromotorApplications({
                         </td>
                         <td className="px-[10px] py-[19px]">—</td>
                         <td className="px-[10px] py-[19px]">
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                          <div className="flex flex-col items-start gap-1">
                             {!hasAccepted && (
                               <button
                                 type="button"
@@ -449,6 +285,7 @@ export default function PromotorApplications({
                         <td className="px-[10px] py-[17px]">
                           <RequestStatusBadge status={request.status} />
                         </td>
+                        {/* The backend does not return `message` yet; it shows up once it does. */}
                         <td className="whitespace-pre-wrap break-words px-[10px] py-[19px]">
                           {request.message?.trim() || "—"}
                         </td>
@@ -464,30 +301,6 @@ export default function PromotorApplications({
                               {cancellingId === request.id ? "Anulowanie…" : "Anuluj"}
                             </button>
                           )}
-                          {request.status === "ACCEPTED_BY_PROMOTOR" && !hasAccepted && (
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                              <button
-                                type="button"
-                                onClick={() => void handleConfirm(request)}
-                                disabled={confirmingId === request.id}
-                                aria-label={`Potwierdź promotora: ${request.promotorName}`}
-                                className={linkButton}
-                              >
-                                {confirmingId === request.id
-                                  ? "Potwierdzanie…"
-                                  : "Potwierdź"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => startDecline(request)}
-                                disabled={confirmingId === request.id}
-                                aria-label={`Odrzuć akceptację promotora: ${request.promotorName}`}
-                                className={linkButton}
-                              >
-                                Odrzuć
-                              </button>
-                            </div>
-                          )}
                           {request.status === "REJECTED" && !hasAccepted && (
                             <button
                               type="button"
@@ -500,7 +313,6 @@ export default function PromotorApplications({
                             </button>
                           )}
                           {(request.status === "ACCEPTED" ||
-                            (request.status === "ACCEPTED_BY_PROMOTOR" && hasAccepted) ||
                             (request.status === "REJECTED" && hasAccepted)) &&
                             "—"}
                         </td>
@@ -517,12 +329,13 @@ export default function PromotorApplications({
               Jak działają zgłoszenia?
             </h2>
             <p className="mt-4 border-b border-foreground pb-4 text-[15px] leading-[22px]">
-              Grupa może mieć aktywne zgłoszenia do różnych promotorów naraz, ale
-              tylko jedno do tego samego promotora.
+              Grupa może mieć jedno oczekujące zgłoszenie do tego samego promotora
+              naraz. Możesz wysyłać zgłoszenia do innych promotorów.
             </p>
             <p className="border-b border-foreground py-4 text-[15px] leading-[22px]">
               Akceptacja zgłoszenia przez promotora od razu przypisuje go do
               grupy i blokuje grupę. Pozostałe aktywne zgłoszenia są zamykane.
+              Akceptacja promotora jest wiążąca i nie można jej cofnąć.
             </p>
           </aside>
         </div>

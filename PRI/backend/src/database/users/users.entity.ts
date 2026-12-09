@@ -40,8 +40,17 @@ export class User {
   @Column({ type: 'varchar', length: 255, nullable: true })
   email: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  about: string | null;
+
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  skills: string | null;
+
   @Column({ type: 'enum', enum: UserRole, default: UserRole.OTHER })
   role: UserRole;
+
+  @Column({ type: 'enum', enum: UserRole, nullable: true })
+  previous_role: UserRole | null;
 
   @Column({ type: 'int', default: 0 })
   max_projects: number;

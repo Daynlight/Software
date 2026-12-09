@@ -14,10 +14,12 @@ const primaryButton =
 export default function GroupJoinAction({
   group,
   disabled = false,
+  hasGroup = false,
   disabledReason,
 }: {
   group: GroupSummary;
   disabled?: boolean;
+  hasGroup?: boolean;
   disabledReason?: string;
 }) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
@@ -45,6 +47,23 @@ export default function GroupJoinAction({
       <p className="max-w-[220px] text-sm leading-5 text-muted md:text-right">
         Grupa jest zamknięta po przypisaniu promotora.
       </p>
+    );
+  }
+
+  if (hasGroup) {
+    return (
+      <div className="flex flex-col items-start gap-2 md:items-end">
+        <button
+          type="button"
+          disabled
+          className="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded-[2px] bg-placeholder px-5 py-3 text-sm font-semibold leading-5 text-foreground"
+        >
+          Poproś o dołączenie
+        </button>
+        <span className="max-w-[220px] text-xs leading-5 text-muted md:text-right">
+          Należysz już do innej grupy.
+        </span>
+      </div>
     );
   }
 

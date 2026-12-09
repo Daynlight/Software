@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import { render, screen, waitFor } from "@testing-library/react";
 import ProfileEditor from "./ProfileEditor";
+=======
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import ProfileEditor from './ProfileEditor'
+>>>>>>> dev
 
 jest.mock("next/navigation", () => {
   const router = { replace: jest.fn() };
@@ -57,8 +62,42 @@ describe("ProfileEditor", () => {
     expect(screen.queryByText("Anna Kowalska")).not.toBeInTheDocument();
   });
 
+<<<<<<< HEAD
   it("redirects anonymous visitors to the login page", async () => {
     fetchMock.mockResolvedValue(response(null, false));
+=======
+  it('fills the form with the saved profile', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        response(
+          url === '/api/profile' ? { about: 'Zapisany opis', skills: 'SQL' } : user,
+        ),
+      ),
+    )
+
+    render(<ProfileEditor />)
+
+    expect(await screen.findByLabelText('O mnie')).toHaveValue('Zapisany opis')
+    expect(screen.getByLabelText('Umiejętności')).toHaveValue('SQL')
+  })
+
+  it('offers a retry when the profile cannot be loaded', async () => {
+    let profileCalls = 0
+    fetchMock.mockImplementation((url: string) => {
+      if (url !== '/api/profile') return Promise.resolve(response(user))
+      profileCalls += 1
+      return Promise.resolve(response({ about: '', skills: '' }, profileCalls > 1))
+    })
+
+    render(<ProfileEditor />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Spróbuj ponownie' }))
+
+    expect(await screen.findByLabelText('O mnie')).toHaveValue('')
+  })
+
+  it('redirects anonymous visitors to the login page', async () => {
+    fetchMock.mockResolvedValue(response(null, false))
+>>>>>>> dev
 
     render(<ProfileEditor />);
 

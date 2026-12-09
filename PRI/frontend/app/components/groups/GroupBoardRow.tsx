@@ -4,10 +4,12 @@ import GroupJoinAction from "./GroupJoinAction";
 export default function GroupBoardRow({
   group,
   canJoin,
+  hasGroup = false,
   joinDisabledReason,
 }: {
   group: GroupSummary;
   canJoin: boolean;
+  hasGroup?: boolean;
   joinDisabledReason?: string;
 }) {
   const headingId = `group-${group.id}`;
@@ -79,6 +81,7 @@ export default function GroupBoardRow({
       <GroupJoinAction
         group={group}
         disabled={!canJoin}
+        hasGroup={hasGroup}
         disabledReason={joinDisabledReason}
       />
     </li>

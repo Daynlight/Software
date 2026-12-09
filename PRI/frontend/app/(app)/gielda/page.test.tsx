@@ -4,6 +4,7 @@ import {
   GroupSummary,
   searchGroups,
 } from "../../lib/groups-client";
+import { useMyGroup } from "../../lib/use-my-group";
 import { useSessionUser } from "../../lib/use-session-user";
 import GroupMarketPage from "./page";
 
@@ -48,6 +49,10 @@ function page(overrides: Partial<GroupSearchResponse> = {}): GroupSearchResponse
 
 jest.mock("../../lib/use-session-user", () => ({
   useSessionUser: jest.fn(),
+}));
+
+jest.mock("../../lib/use-my-group", () => ({
+  useMyGroup: jest.fn(),
 }));
 
 jest.mock("../../lib/groups-client", () => ({
@@ -101,15 +106,17 @@ jest.mock("../../components/groups/GroupBoardRow", () => ({
   default: ({
     group: row,
     canJoin,
+    hasGroup,
     joinDisabledReason,
   }: {
     group: GroupSummary;
     canJoin: boolean;
+    hasGroup?: boolean;
     joinDisabledReason?: string;
   }) => (
     <li>{`${row.name}|${canJoin ? "join" : "no-join"}|${
       canJoin ? "" : (joinDisabledReason ?? "")
-    }`}</li>
+    }${hasGroup ? "|has-group" : ""}`}</li>
   ),
 }));
 
@@ -118,7 +125,19 @@ const useSessionUserMock = useSessionUser as jest.MockedFunction<
 >;
 const searchGroupsMock = searchGroups as jest.MockedFunction<typeof searchGroups>;
 
+const useMyGroupMock = useMyGroup as jest.MockedFunction<typeof useMyGroup>;
+
+function myGroup(value: GroupSummary | null) {
+  useMyGroupMock.mockReturnValue({
+    status: "ready",
+    group: value,
+    error: null,
+    refresh: jest.fn(),
+  });
+}
+
 beforeEach(() => {
+  myGroup(null);
   useSessionUserMock.mockReset();
   searchGroupsMock.mockReset();
   useSessionUserMock.mockReturnValue(user);
@@ -273,6 +292,17 @@ describe("GroupMarketPage", () => {
 
     expect(await screen.findByText(/Ta sesja nie ma uprawnień studenta/)).toBeInTheDocument();
     expect(await screen.findByText(/Zespół A\|no-join\|Tylko studenci/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Utwórz grupę" })).not.toBeInTheDocument();
+  });
+
+  it("greys out the actions for a user who already has a group", async () => {
+    myGroup({ ...group, id: "my-group", isMember: true });
+    searchGroupsMock.mockResolvedValue(page());
+
+    render(<GroupMarketPage />);
+
+    expect(await screen.findByText("Zespół A|join||has-group")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Utwórz grupę" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Utwórz grupę" })).not.toBeInTheDocument();
   });
 });
