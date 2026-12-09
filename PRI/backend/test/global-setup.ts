@@ -12,7 +12,7 @@ export default async function globalSetup(): Promise<void> {
 
   const admin = new Client({
     host: process.env.DB_HOST ?? '127.0.0.1',
-    port: Number(process.env.DB_PORT ?? 5432),
+    port: Number(process.env.DB_PORT ?? 7432),
     user: process.env.DB_USER ?? process.env.USER,
     password: process.env.DB_PASSWORD ?? '',
     database: 'postgres',
