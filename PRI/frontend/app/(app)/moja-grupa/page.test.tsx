@@ -223,6 +223,28 @@ describe("MyGroupPage", () => {
     expect(screen.queryByRole("button", { name: "save-edit" })).not.toBeInTheDocument();
   });
 
+  it("shows a fallback when publishing fails", async () => {
+    useMyGroupMock.mockReturnValue(state());
+    publishGroupListingMock.mockRejectedValueOnce("boom");
+
+    render(<MyGroupPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Opublikuj na giełdzie" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nie udało się opublikować grupy. Spróbuj ponownie.",
+    );
+  });
+
+  it("shows a backend error when publishing fails", async () => {
+    useMyGroupMock.mockReturnValue(state());
+    publishGroupListingMock.mockRejectedValueOnce(new Error("Brak sieci"));
+
+    render(<MyGroupPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Opublikuj na giełdzie" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Brak sieci");
+  });
+
   it("allows the leader to publish an unlisted group", async () => {
     const refresh = jest.fn();
     useMyGroupMock.mockReturnValue(state({ refresh }));

@@ -128,7 +128,9 @@ describe('UsersService admin role management', () => {
   });
 
   it('lists users by role and searches promotors', async () => {
-    await addUser(1, UserRole.PROMOTOR);
+    const promotor = await addUser(1, UserRole.PROMOTOR);
+    promotor.max_projects = 3;
+    await repository.save(promotor);
     await addUser(2, UserRole.STUDENT);
 
     await expect(service.findByRole(UserRole.PROMOTOR)).resolves.toHaveLength(

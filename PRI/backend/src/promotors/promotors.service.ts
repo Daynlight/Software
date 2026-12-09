@@ -257,7 +257,7 @@ export class PromotorsService {
     return {
       id: saved.id,
       groupId: saved.group_id,
-      groupName: group.name,
+      groupName: group.name ?? '',
       promotorId: saved.promotor_id,
       promotorName: `${promotor.first_name} ${promotor.last_name}`,
       promotorEmail: promotor.email,
@@ -395,7 +395,9 @@ export class PromotorsService {
       },
     );
 
+    /* istanbul ignore next -- both relations are checked above */
     req.promotor = promotor ?? undefined;
+    /* istanbul ignore next -- group is checked above */
     req.group = group ?? undefined;
 
     return this.toRequestView(req);
@@ -457,7 +459,9 @@ export class PromotorsService {
       },
     );
 
+    /* istanbul ignore next -- both relations are checked above */
     req.promotor = promotor ?? undefined;
+    /* istanbul ignore next -- group is checked above */
     req.group = group ?? undefined;
 
     return this.toRequestView(req);

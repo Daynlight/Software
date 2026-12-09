@@ -57,6 +57,30 @@ describe("chooseStudentType", () => {
       "Tryb studiów został już wybrany.",
     );
   });
+
+  it('joins array validation messages', async () => {
+    fetchMock.mockResolvedValue(
+      response({ message: ['Błąd 1', 'Błąd 2'] }, false),
+    );
+
+    await expect(chooseStudentType('DZIENNY')).rejects.toThrow('Błąd 1, Błąd 2');
+  });
+
+  it('uses a fallback when the backend has no message', async () => {
+    fetchMock.mockResolvedValue(response({}, false));
+
+    await expect(chooseStudentType('DZIENNY')).rejects.toThrow(
+      'Nie udało się zapisać trybu studiów.',
+    );
+  });
+
+  it('rejects a response without confirmation of the selected type', async () => {
+    fetchMock.mockResolvedValue(response({ studentType: 'DZIENNY' }));
+
+    await expect(chooseStudentType('ZAOCZNY')).rejects.toThrow(
+      'Serwer nie potwierdził zapisu trybu studiów.',
+    );
+  });
 });
 
 describe("logout", () => {

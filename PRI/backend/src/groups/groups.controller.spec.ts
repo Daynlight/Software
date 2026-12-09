@@ -120,14 +120,14 @@ describe('GroupsController', () => {
     expect(service.leave).toHaveBeenCalledWith(user, 'group-1');
   });
 
-<<<<<<< HEAD
   it('delegates publishing a group listing', async () => {
     const { controller, service } = createController();
 
     await controller.publishListing(user, 'group-1');
 
     expect(service.publishListing).toHaveBeenCalledWith(user, 'group-1');
-=======
+  });
+
   it('delegates updating the group cap', async () => {
     const { controller, service } = createController();
 
@@ -136,7 +136,6 @@ describe('GroupsController', () => {
     expect(service.updateCap).toHaveBeenCalledWith(user, 'group-1', {
       maxMembers: 5,
     });
->>>>>>> dev
   });
 
   it('delegates rejecting a request', async () => {

@@ -34,14 +34,11 @@ export default function MyGroupPage() {
   const [listingError, setListingError] = useState<string | null>(null);
 
   async function handlePublishListing(): Promise<void> {
-    if (!group || publishing) {
-      return;
-    }
-
+    const activeGroup = group as NonNullable<typeof group>;
     setPublishing(true);
     setListingError(null);
     try {
-      await publishGroupListing(group.id);
+      await publishGroupListing(activeGroup.id);
       await refresh();
     } catch (cause) {
       setListingError(

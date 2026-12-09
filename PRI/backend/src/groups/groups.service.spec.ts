@@ -589,14 +589,9 @@ describe('GroupsService', () => {
       const failingService = new GroupsService(
         groups,
         members,
-<<<<<<< HEAD
         requests,
-        failingDataSource,
-=======
-        failingRequests,
         academicYears,
-        dataSource,
->>>>>>> dev
+        failingDataSource,
       );
 
       await expect(

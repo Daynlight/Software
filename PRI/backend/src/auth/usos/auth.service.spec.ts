@@ -6,11 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { UsosSessionUser } from './auth.types';
-<<<<<<< HEAD:PRI/backend/src/auth/auth.service.spec.ts
-import { StudentType, UserRole } from '../database/users/users.entity';
-=======
-import { UserRole } from '../../database/users/users.entity';
->>>>>>> dev:PRI/backend/src/auth/usos/auth.service.spec.ts
+import { StudentType, UserRole } from '../../database/users/users.entity';
 
 const dbUser = {
   id: '550e8400-e29b-41d4-a716-446655440000',
@@ -201,6 +197,27 @@ describe('AuthService', () => {
         await expect(service.getCurrentUser(sessionUser)).resolves.toEqual({
           ...sessionUser,
           studentType: StudentType.ZAOCZNY,
+        });
+      });
+
+      it('rejects missing users for current profile and student type', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue(null);
+
+        await expect(service.getCurrentUser(sessionUser)).rejects.toBeInstanceOf(
+          UnauthorizedException,
+        );
+        await expect(
+          service.selectStudentType(dbUser.id, StudentType.DZIENNY),
+        ).rejects.toBeInstanceOf(UnauthorizedException);
+      });
+
+      it('returns a null student type when none was selected', async () => {
+        const { service, users } = createService();
+        users.findById.mockResolvedValue({ ...dbUser, student_type: null });
+
+        await expect(service.getCurrentUser(sessionUser)).resolves.toMatchObject({
+          studentType: null,
         });
       });
 

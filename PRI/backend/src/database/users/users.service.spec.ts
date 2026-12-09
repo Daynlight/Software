@@ -125,6 +125,13 @@ describe('UsersService', () => {
     });
   });
 
+  it('returns null when updating a missing promotor limit', async () => {
+    const { service, repository } = createService();
+    repository.findOne.mockResolvedValue(null);
+
+    await expect(service.updateMaxProjects('missing', 2)).resolves.toBeNull();
+  });
+
   it('sets the student type only while the student has no choice saved', async () => {
     const { service, repository } = createService();
     repository.update.mockResolvedValue({ affected: 1 });

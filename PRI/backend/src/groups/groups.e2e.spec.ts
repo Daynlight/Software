@@ -111,7 +111,7 @@ describe('Groups API', () => {
 
   it('searches groups and validates path parameters', async () => {
     const { cookie } = await createUser(1);
-    await request(server)
+    const created = await request(server)
       .post('/groups')
       .set('Cookie', cookie)
       .send({
@@ -119,6 +119,11 @@ describe('Groups API', () => {
         description: 'Aplikacja webowa',
       })
       .expect(201);
+
+    await request(server)
+      .post(`/groups/${created.body.id}/listing`)
+      .set('Cookie', cookie)
+      .expect(200);
 
     const response = await request(server)
       .get('/groups?search=alpha&hasFreeSlots=true&sort=name&order=asc')

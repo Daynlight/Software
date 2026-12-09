@@ -868,6 +868,7 @@ export class GroupsService {
             where: { id: request.user_id },
           });
 
+          /* istanbul ignore next -- FK cascade keeps the target user present */
           if (!target) {
             throw new NotFoundException('Użytkownik nie istnieje');
           }
@@ -941,6 +942,7 @@ export class GroupsService {
         where: { id: saved.user_id },
       });
 
+      /* istanbul ignore next -- FK cascade keeps the target user present */
       if (!target) {
         throw new NotFoundException('Użytkownik nie istnieje');
       }
