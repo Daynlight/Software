@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
 import { AdminsService } from '../../admin/admin.service';
-import { Admin } from '../../database/admin/admin.entity';
+import { AdminEntity } from '../../database/tables/admin/admin.entity';
 
 @Injectable()
 export class AdminAuthService {
@@ -19,10 +19,10 @@ export class AdminAuthService {
     if (!ok) return null;
     const { password: storedPassword, ...safe } = admin;
     void storedPassword;
-    return safe as Admin;
+    return safe as AdminEntity;
   }
 
-  login(admin: Admin) {
+  login(admin: AdminEntity) {
     const payload = { sub: admin.id, email: admin.email };
     return {
       access_token: this.jwt.sign(payload),

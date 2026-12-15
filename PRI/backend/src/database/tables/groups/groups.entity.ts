@@ -1,25 +1,14 @@
-import {
-  Check,
-  Column,
-  CreateDateColumn,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from 'typeorm';
-import { GroupMember } from '../groups_members/groups_members.entity';
-import { JoinRequest } from '../join_requests/join-requests.entity';
-import { User } from '../users/users.entity';
+import { Check, Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+
+import { UserEntity } from '../users/users.entity';
+import { GroupMemberEntity } from '../groups_members/groups_members.entity';
+import { JoinRequestEntity } from '../join_requests/join_requests.entity';
 
 @Entity('groups')
 @Check('"member_count" >= 1')
 @Check('"promotor_id" IS NULL OR "promotor_id" <> "leader_id"')
-@Check(
-  '"max_members" IS NULL OR ("max_members" >= 1 AND "max_members" >= "member_count")',
-)
-export class Group {
+@Check('"max_members" IS NULL OR ("max_members" >= 1 AND "max_members" >= "member_count")')
+export class GroupEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -50,13 +39,13 @@ export class Group {
   @UpdateDateColumn({ type: 'timestamptz' })
   updated_at: Date;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => UserEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'leader_id' })
-  leader: User;
+  leader: UserEntity;
 
-  @OneToMany(() => GroupMember, (member) => member.group)
-  members: GroupMember[];
+  @OneToMany(() => GroupMemberEntity, (member) => member.group)
+  members: GroupMemberEntity[];
 
-  @OneToMany(() => JoinRequest, (request) => request.group)
-  join_requests: JoinRequest[];
+  @OneToMany(() => JoinRequestEntity, (request) => request.group)
+  join_requests: JoinRequestEntity[];
 }

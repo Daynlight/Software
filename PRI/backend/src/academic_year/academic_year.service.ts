@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AcademicYear } from '../database/academic_year/academic_year.entity';
+import { AcademicYearEntity } from '../database/tables/academic_year/academic_year.entity';
 
 export interface CreateAcademicYearInput {
   year: string;
@@ -34,11 +34,11 @@ export interface UpdateAcademicYearInput {
 @Injectable()
 export class AcademicYearService {
   constructor(
-    @InjectRepository(AcademicYear)
-    private readonly academicYearRepository: Repository<AcademicYear>,
+    @InjectRepository(AcademicYearEntity)
+    private readonly academicYearRepository: Repository<AcademicYearEntity>,
   ) {}
 
-  async create(input: CreateAcademicYearInput): Promise<AcademicYear> {
+  async create(input: CreateAcademicYearInput): Promise<AcademicYearEntity> {
     const existing = await this.academicYearRepository.findOne({
       where: { year: input.year },
     });
@@ -71,12 +71,12 @@ export class AcademicYearService {
     });
 
     return this.academicYearRepository.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(AcademicYear);
+      const repo = manager.getRepository(AcademicYearEntity);
 
       if (input.is_active) {
         await repo
           .createQueryBuilder()
-          .update(AcademicYear)
+          .update(AcademicYearEntity)
           .set({ is_active: false })
           .where('is_active = :active', { active: true })
           .execute();
@@ -101,7 +101,7 @@ export class AcademicYearService {
   async update(
     year: string,
     input: UpdateAcademicYearInput,
-  ): Promise<AcademicYear> {
+  ): Promise<AcademicYearEntity> {
     const current = await this.get(year);
 
     const minUsers = input.min_users_in_group ?? current.min_users_in_group;
@@ -141,12 +141,12 @@ export class AcademicYearService {
     });
 
     return this.academicYearRepository.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(AcademicYear);
+      const repo = manager.getRepository(AcademicYearEntity);
 
       if (input.is_active === true) {
         await repo
           .createQueryBuilder()
-          .update(AcademicYear)
+          .update(AcademicYearEntity)
           .set({ is_active: false })
           .where('is_active = :active AND year != :year', {
             active: true,
@@ -170,7 +170,7 @@ export class AcademicYearService {
     });
   }
 
-  async get(year: string): Promise<AcademicYear> {
+  async get(year: string): Promise<AcademicYearEntity> {
     const academicYear = await this.academicYearRepository.findOne({
       where: { year },
     });

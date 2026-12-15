@@ -7,11 +7,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { Admin } from '../database/admin/admin.entity';
+import { AdminEntity } from '../database/tables/admin/admin.entity';
 
 @Injectable()
 export class AdminsService {
-  constructor(@InjectRepository(Admin) private repo: Repository<Admin>) {}
+  constructor(@InjectRepository(AdminEntity) private repo: Repository<AdminEntity>) {}
 
   private normalize(email: string) {
     return email.trim().toLowerCase();

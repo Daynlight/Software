@@ -6,7 +6,7 @@ import { HandshakeCookieService } from './handshake-cookie.service';
 import { SessionGuard } from './session.guard';
 import { SessionService } from './session.service';
 import { UsosOAuthClient } from './usos-oauth.client';
-import { UserDBModule } from '../../database/users/users.module';
+import { UsersModule } from '../../users/users.module';
 
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -19,7 +19,7 @@ import { AuthService } from './auth.service';
         secret: config.get('sessionSecret'),
       }),
     }),
-    UserDBModule,
+    UsersModule,
   ],
   controllers: [AuthController],
   exports: [JwtModule, SessionGuard, SessionService],

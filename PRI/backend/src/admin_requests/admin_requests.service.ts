@@ -1,17 +1,10 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UsosSessionUser } from '../auth/usos/auth.types';
-import {
-  AdminRequest,
-  AdminRequestStatus,
-} from '../database/admin/requests.entity';
+import { AdminRequestEntity } from '../database/tables/admin_requests/admin_requests.entity';
+import { AdminRequestStatus } from '../database/tables/admin_requests/admin_requests.types';
 
 export class CreateAdminRequestInput {
   @ApiProperty({ example: 'Prośba o zmianę limitu członków grupy' })
@@ -37,14 +30,14 @@ export class ReviewAdminRequestInput {
 @Injectable()
 export class AdminRequestsService {
   constructor(
-    @InjectRepository(AdminRequest)
-    private readonly adminRequestRepository: Repository<AdminRequest>,
+    @InjectRepository(AdminRequestEntity)
+    private readonly adminRequestRepository: Repository<AdminRequestEntity>,
   ) {}
 
   async create(
     user: UsosSessionUser,
     input: CreateAdminRequestInput,
-  ): Promise<AdminRequest> {
+  ): Promise<AdminRequestEntity> {
     const text = input.text?.trim();
     if (!text) {
       throw new BadRequestException('Request text is required.');
@@ -59,14 +52,14 @@ export class AdminRequestsService {
     return this.adminRequestRepository.save(entity);
   }
 
-  async listForUser(user: UsosSessionUser): Promise<AdminRequest[]> {
+  async listForUser(user: UsosSessionUser): Promise<AdminRequestEntity[]> {
     return this.adminRequestRepository.find({
       where: { userId: user.id },
       order: { createdAt: 'DESC' },
     });
   }
 
-  async listAll(query: ListAdminRequestsQuery = {}): Promise<AdminRequest[]> {
+  async listAll(query: ListAdminRequestsQuery = {}): Promise<AdminRequestEntity[]> {
     const where = query.status ? { status: query.status } : {};
     const take =
       query.limit !== undefined
@@ -87,7 +80,7 @@ export class AdminRequestsService {
     requestId: string,
     input?: ReviewAdminRequestInput,
     reviewedById?: string | null,
-  ): Promise<AdminRequest> {
+  ): Promise<AdminRequestEntity> {
     return this.review(
       requestId,
       AdminRequestStatus.APPROVED,
@@ -100,7 +93,7 @@ export class AdminRequestsService {
     requestId: string,
     input?: ReviewAdminRequestInput,
     reviewedById?: string | null,
-  ): Promise<AdminRequest> {
+  ): Promise<AdminRequestEntity> {
     return this.review(
       requestId,
       AdminRequestStatus.REJECTED,
@@ -114,9 +107,9 @@ export class AdminRequestsService {
     nextStatus: AdminRequestStatus.APPROVED | AdminRequestStatus.REJECTED,
     adminNote?: string,
     reviewedById?: string | null,
-  ): Promise<AdminRequest> {
+  ): Promise<AdminRequestEntity> {
     return this.adminRequestRepository.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(AdminRequest);
+      const repo = manager.getRepository(AdminRequestEntity);
 
       const request = await repo.findOne({
         where: { id: requestId },

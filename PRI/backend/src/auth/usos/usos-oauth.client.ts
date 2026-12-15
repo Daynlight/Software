@@ -1,18 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import {
-  BadGatewayException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadGatewayException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createOAuthAuthorizationHeader } from './oauth-signature';
-import { UserRole } from '../../database/users/users.entity';
-import {
-  UsosHandshake,
-  UsosProfile,
-  UsosSessionUser,
-  UsosToken,
-} from './auth.types';
+import { UserRole } from '../../database/tables/users/users.types';
+import { UsosHandshake, UsosProfile, UsosSessionUser, UsosToken } from './auth.types';
 
 const HTTP_TIMEOUT_MS = 10_000;
 const USER_FIELDS =

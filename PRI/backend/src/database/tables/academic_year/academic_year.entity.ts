@@ -1,16 +1,9 @@
-import {
-  Check,
-  Column,
-  CreateDateColumn,
-  Entity,
-  PrimaryColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('academic_years')
 @Check('"min_users_in_group" >= 1')
 @Check('"max_users_in_group" >= "min_users_in_group"')
-export class AcademicYear {
+export class AcademicYearEntity {
   @PrimaryColumn({ type: 'varchar', length: 20 })
   year: string;
 
@@ -44,3 +37,4 @@ export class AcademicYear {
   @UpdateDateColumn({ type: 'timestamptz' })
   updated_at: Date;
 }
+

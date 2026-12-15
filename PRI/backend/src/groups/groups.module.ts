@@ -1,20 +1,23 @@
 import { Module } from '@nestjs/common';
+
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsosAuthModule } from '../auth/usos/auth.module';
 import { SessionGuard } from '../auth/usos/session.guard';
-import { Group } from '../database/groups/groups.entity';
-import { GroupMember } from '../database/groups_members/groups_members.entity';
-import { JoinRequest } from '../database/join_requests/join-requests.entity';
-import { UserDBModule } from '../database/users/users.module';
+
+import { GroupEntity } from '../database/tables/groups/groups.entity';
+import { GroupMemberEntity } from '../database/tables/groups_members/groups_members.entity';
+import { JoinRequestEntity } from '../database/tables/join_requests/join_requests.entity';
+import { AcademicYearEntity } from '../database/tables/academic_year/academic_year.entity';
+
+import { UsersModule } from '../users/users.module';
 import { GroupsController } from './groups.controller';
-import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import { GroupsService } from './groups.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Group, GroupMember, JoinRequest, AcademicYear]),
+    TypeOrmModule.forFeature([GroupEntity, GroupMemberEntity, JoinRequestEntity, AcademicYearEntity]),
     UsosAuthModule,
-    UserDBModule,
+    UsersModule,
   ],
   controllers: [GroupsController],
   providers: [GroupsService, SessionGuard],

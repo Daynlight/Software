@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
-import { JoinRequestStatus } from '../../database/join_requests/join-requests.entity';
+import { JoinRequestStatus } from '../../database/tables/join_requests/join_requests.types';
 
 export class ListJoinRequestsQueryDto {
   @ApiPropertyOptional({

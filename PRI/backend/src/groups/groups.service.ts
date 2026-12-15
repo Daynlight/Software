@@ -1,57 +1,28 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  DataSource,
-  EntityManager,
-  In,
-  Not,
-  QueryFailedError,
-  Repository,
-} from 'typeorm';
-import { AcademicYear } from '../database/academic_year/academic_year.entity';
-import {
-  JoinRequest,
-  JoinRequestStatus,
-} from '../database/join_requests/join-requests.entity';
-import {
-  GroupMember,
-  MemberRole,
-} from '../database/groups_members/groups_members.entity';
-import { Group } from '../database/groups/groups.entity';
-import { User, UserRole } from '../database/users/users.entity';
+import { DataSource, EntityManager, In, Not, QueryFailedError, Repository } from 'typeorm';
+import { AcademicYearEntity } from '../database/tables/academic_year/academic_year.entity';
+import { JoinRequestEntity } from '../database/tables/join_requests/join_requests.entity';
+import { JoinRequestStatus } from '../database/tables/join_requests/join_requests.types';
+import { GroupMemberEntity } from '../database/tables/groups_members/groups_members.entity';
+import { GroupMemberRole } from '../database/tables/groups_members/groups_members.types';
+import { GroupEntity } from '../database/tables/groups/groups.entity';
+import { UserEntity } from '../database/tables/users/users.entity';
+import { UserRole } from '../database/tables/users/users.types';
 import { UsosSessionUser } from '../auth/usos/auth.types';
 import { CreateGroupDto } from './dto/create-group.dto';
 import { UpdateGroupDto } from './dto/update-group.dto';
 import { ListJoinRequestsQueryDto } from './dto/list-join-requests.dto';
 import { SearchGroupsQueryDto } from './dto/search-groups.dto';
-import {
-  GroupWarning,
-  GroupWarningCode,
-  RECOMMENDED_MEMBERS,
-  groupSizeWarnings,
-} from './groups.constants';
-import {
-  GroupMemberView,
-  GroupSummary,
-  JoinRequestResult,
-  JoinRequestView,
-  Paginated,
-} from './groups.types';
-import {
-  PromotorRequest,
-  PromotorRequestStatus,
-} from '../database/promotor-request/promotor-request.entity';
+import { GroupWarning, GroupWarningCode, RECOMMENDED_MEMBERS, groupSizeWarnings } from './groups.constants';
+import { GroupMemberView, GroupSummary, JoinRequestResult, JoinRequestView, Paginated } from './groups.types';
+import { PromotorRequestEntity } from '../database/tables/promotor_request/promotor_request.entity';
+import { PromotorRequestStatus } from '../database/tables/promotor_request/promotor_request.types';
 
 interface AcceptSuccess {
   status: 'ok';
-  request: JoinRequest;
-  target: User;
+  request: JoinRequestEntity;
+  target: UserEntity;
   memberCount: number;
 }
 
@@ -65,7 +36,7 @@ type AcceptOutcome = AcceptSuccess | AcceptConflict;
 interface GroupLimits {
   minUsers: number;
   maxUsers: number;
-  academicYear: AcademicYear;
+  academicYear: AcademicYearEntity;
 }
 
 export interface UpdateGroupCapInput {
@@ -75,14 +46,14 @@ export interface UpdateGroupCapInput {
 @Injectable()
 export class GroupsService {
   constructor(
-    @InjectRepository(Group)
-    private readonly groupsRepository: Repository<Group>,
-    @InjectRepository(GroupMember)
-    private readonly membersRepository: Repository<GroupMember>,
-    @InjectRepository(JoinRequest)
-    private readonly requestsRepository: Repository<JoinRequest>,
-    @InjectRepository(AcademicYear)
-    private readonly academicYearsRepository: Repository<AcademicYear>,
+    @InjectRepository(GroupEntity)
+    private readonly groupsRepository: Repository<GroupEntity>,
+    @InjectRepository(GroupMemberEntity)
+    private readonly membersRepository: Repository<GroupMemberEntity>,
+    @InjectRepository(JoinRequestEntity)
+    private readonly requestsRepository: Repository<JoinRequestEntity>,
+    @InjectRepository(AcademicYearEntity)
+    private readonly academicYearsRepository: Repository<AcademicYearEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -108,13 +79,13 @@ export class GroupsService {
     };
   }
 
-  private getGroupCapValue(group: Pick<Group, 'max_members'>): number | null {
+  private getGroupCapValue(group: Pick<GroupEntity, 'max_members'>): number | null {
     return group.max_members ?? null;
   }
 
   /** Efektywny limit = własny limit grupy (jeśli jest) ograniczony przez rok akademicki. */
   private getEffectiveMaxMembers(
-    group: Pick<Group, 'max_members'>,
+    group: Pick<GroupEntity, 'max_members'>,
     limits: GroupLimits,
   ): number {
     const rawCap = this.getGroupCapValue(group) ?? limits.maxUsers;
@@ -235,7 +206,7 @@ export class GroupsService {
 
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const existingMembership = await manager.findOne(GroupMember, {
+        const existingMembership = await manager.findOne(GroupMemberEntity, {
           where: { user_id: user.id },
         });
 
@@ -243,7 +214,7 @@ export class GroupsService {
           throw new ConflictException('Użytkownik należy już do grupy');
         }
 
-        const group = manager.create(Group, {
+        const group = manager.create(GroupEntity, {
           name: dto.name,
           description: dto.description,
           is_listed: false,
@@ -254,15 +225,15 @@ export class GroupsService {
         await manager.save(group);
 
         await manager.save(
-          manager.create(GroupMember, {
+          manager.create(GroupMemberEntity, {
             group_id: group.id,
             user_id: user.id,
-            role: MemberRole.LEADER,
+            role: GroupMemberRole.LEADER,
           }),
         );
 
         await manager.update(
-          JoinRequest,
+          JoinRequestEntity,
           { user_id: user.id, status: JoinRequestStatus.PENDING },
           { status: JoinRequestStatus.CANCELLED },
         );
@@ -332,7 +303,7 @@ export class GroupsService {
 
         await manager.save(group);
 
-        const leader = await manager.findOne(User, {
+        const leader = await manager.findOne(UserEntity, {
           where: { id: group.leader_id },
         });
 
@@ -371,7 +342,7 @@ export class GroupsService {
       group.is_listed = true;
       await manager.save(group);
 
-      const updatedGroup = await manager.findOne(Group, {
+      const updatedGroup = await manager.findOne(GroupEntity, {
         where: { id: groupId },
         relations: { leader: true },
       });
@@ -409,7 +380,7 @@ export class GroupsService {
       const group = await this.lockGroup(manager, groupId);
       this.assertUnlocked(group);
 
-      const membership = await manager.findOne(GroupMember, {
+      const membership = await manager.findOne(GroupMemberEntity, {
         where: { group_id: groupId, user_id: user.id },
       });
 
@@ -431,9 +402,9 @@ export class GroupsService {
         );
       }
 
-      if (membership.role === MemberRole.LEADER) {
+      if (membership.role === GroupMemberRole.LEADER) {
         const newLeader = await manager
-          .getRepository(GroupMember)
+          .getRepository(GroupMemberEntity)
           .createQueryBuilder('member')
           .where('member.group_id = :groupId', { groupId })
           .andWhere('member.user_id != :userId', { userId: user.id })
@@ -447,7 +418,7 @@ export class GroupsService {
         }
 
         await manager.remove(membership);
-        newLeader.role = MemberRole.LEADER;
+        newLeader.role = GroupMemberRole.LEADER;
         await manager.save(newLeader);
         group.leader_id = newLeader.user_id;
       } else {
@@ -470,10 +441,10 @@ export class GroupsService {
       where: { group_id: groupId, user_id: user.id },
     });
 
-    const hasAcceptedPromotorRequest =
+    const hasAcceptedPromotorRequestEntity =
       !actor && groupPromotorId !== user.id
         ? Boolean(
-            await this.dataSource.manager.count(PromotorRequest, {
+            await this.dataSource.manager.count(PromotorRequestEntity, {
               where: {
                 group_id: groupId,
                 promotor_id: user.id,
@@ -485,7 +456,7 @@ export class GroupsService {
 
     const isAssignedPromotor =
       Boolean(groupPromotorId && groupPromotorId === user.id) ||
-      hasAcceptedPromotorRequest;
+      hasAcceptedPromotorRequestEntity;
 
     if (!actor && !isAssignedPromotor) {
       throw new ForbiddenException('Tylko członkowie grupy widzą jej skład');
@@ -513,7 +484,7 @@ export class GroupsService {
     let effectivePromotorId = groupPromotorId;
     if (!effectivePromotorId) {
       const acceptedReq = await this.dataSource.manager.findOne(
-        PromotorRequest,
+        PromotorRequestEntity,
         {
           where: {
             group_id: groupId,
@@ -530,25 +501,25 @@ export class GroupsService {
       : true;
 
     if (effectivePromotorId && !alreadyListed) {
-      const promotorUser = await this.dataSource.manager.findOne(User, {
+      const promotorUserEntity = await this.dataSource.manager.findOne(UserEntity, {
         where: { id: effectivePromotorId },
       });
 
-      if (promotorUser) {
+      if (promotorUserEntity) {
         const promotorRole =
-          (MemberRole as unknown as Record<string, GroupMemberView['role']>)
+          (GroupMemberRole as unknown as Record<string, GroupMemberView['role']>)
             .PROMOTOR ?? ('PROMOTOR' as GroupMemberView['role']);
 
         memberViews.push({
-          id: `promotor-${promotorUser.id}`,
+          id: `promotor-${promotorUserEntity.id}`,
           role: promotorRole,
           joinedAt: group.updated_at ?? group.created_at,
           user: {
-            id: promotorUser.id,
-            firstName: promotorUser.first_name,
-            lastName: promotorUser.last_name,
-            studentNumber: promotorUser.student_number,
-            email: promotorUser.email,
+            id: promotorUserEntity.id,
+            firstName: promotorUserEntity.first_name,
+            lastName: promotorUserEntity.last_name,
+            studentNumber: promotorUserEntity.student_number,
+            email: promotorUserEntity.email,
           },
         });
       }
@@ -588,8 +559,8 @@ export class GroupsService {
 
     if (query.mine) {
       builder.andWhere(
-        `(EXISTS (SELECT 1 FROM group_members membership WHERE membership.group_id = g.id AND membership.user_id = :currentUserId) OR g.promotor_id = :currentUserId)`,
-        { currentUserId: user.id },
+        `(EXISTS (SELECT 1 FROM group_members membership WHERE membership.group_id = g.id AND membership.user_id = :currentUserEntityId) OR g.promotor_id = :currentUserId)`,
+        { currentUserEntityId: user.id },
       );
     }
 
@@ -697,14 +668,14 @@ export class GroupsService {
           );
         }
 
-        const membership = await manager.findOne(GroupMember, {
+        const membership = await manager.findOne(GroupMemberEntity, {
           where: { user_id: user.id },
         });
         if (membership) {
           throw new ConflictException('Użytkownik należy już do grupy');
         }
 
-        const pending = await manager.findOne(JoinRequest, {
+        const pending = await manager.findOne(JoinRequestEntity, {
           where: {
             user_id: user.id,
             group_id: groupId,
@@ -717,7 +688,7 @@ export class GroupsService {
           );
         }
 
-        const request = manager.create(JoinRequest, {
+        const request = manager.create(JoinRequestEntity, {
           group_id: groupId,
           user_id: user.id,
           status: JoinRequestStatus.PENDING,
@@ -803,7 +774,7 @@ export class GroupsService {
           effectiveMaxMembers = this.getEffectiveMaxMembers(group, limits);
 
           const request = await manager
-            .getRepository(JoinRequest)
+            .getRepository(JoinRequestEntity)
             .createQueryBuilder('request')
             .setLock('pessimistic_write')
             .where('request.id = :requestId', { requestId })
@@ -818,7 +789,7 @@ export class GroupsService {
             throw new ConflictException('Prośba nie jest oczekująca');
           }
 
-          const existingMembership = await manager.findOne(GroupMember, {
+          const existingMembership = await manager.findOne(GroupMemberEntity, {
             where: { user_id: request.user_id },
           });
 
@@ -835,10 +806,10 @@ export class GroupsService {
           }
 
           await manager.save(
-            manager.create(GroupMember, {
+            manager.create(GroupMemberEntity, {
               group_id: groupId,
               user_id: request.user_id,
-              role: MemberRole.MEMBER,
+              role: GroupMemberRole.MEMBER,
             }),
           );
 
@@ -851,7 +822,7 @@ export class GroupsService {
           await manager.save(request);
 
           await manager.update(
-            JoinRequest,
+            JoinRequestEntity,
             {
               user_id: request.user_id,
               status: JoinRequestStatus.PENDING,
@@ -864,7 +835,7 @@ export class GroupsService {
             },
           );
 
-          const target = await manager.findOne(User, {
+          const target = await manager.findOne(UserEntity, {
             where: { id: request.user_id },
           });
 
@@ -919,7 +890,7 @@ export class GroupsService {
       this.assertUnlocked(group);
 
       const request = await manager
-        .getRepository(JoinRequest)
+        .getRepository(JoinRequestEntity)
         .createQueryBuilder('request')
         .setLock('pessimistic_write')
         .where('request.id = :requestId', { requestId })
@@ -938,7 +909,7 @@ export class GroupsService {
       request.decided_by = user.id;
       request.decided_at = new Date();
       const saved = await manager.save(request);
-      const target = await manager.findOne(User, {
+      const target = await manager.findOne(UserEntity, {
         where: { id: saved.user_id },
       });
 
@@ -964,7 +935,7 @@ export class GroupsService {
     }
   }
 
-  private async assertLeader(groupId: string, userId: string): Promise<Group> {
+  private async assertLeader(groupId: string, userId: string): Promise<GroupEntity> {
     const group = await this.getGroupOrThrow(groupId);
     await this.assertLeaderMembership(this.dataSource.manager, groupId, userId);
     return group;
@@ -973,9 +944,9 @@ export class GroupsService {
   private async lockGroup(
     manager: EntityManager,
     groupId: string,
-  ): Promise<Group> {
+  ): Promise<GroupEntity> {
     const group = await manager
-      .getRepository(Group)
+      .getRepository(GroupEntity)
       .createQueryBuilder('g')
       .setLock('pessimistic_write')
       .where('g.id = :groupId', { groupId })
@@ -993,11 +964,11 @@ export class GroupsService {
     groupId: string,
     userId: string,
   ): Promise<void> {
-    const membership = await manager.findOne(GroupMember, {
+    const membership = await manager.findOne(GroupMemberEntity, {
       where: {
         group_id: groupId,
         user_id: userId,
-        role: MemberRole.LEADER,
+        role: GroupMemberRole.LEADER,
       },
     });
 
@@ -1008,7 +979,7 @@ export class GroupsService {
     }
   }
 
-  private assertUnlocked(group: Group): void {
+  private assertUnlocked(group: GroupEntity): void {
     if (group.promotor_id) {
       throw new ConflictException(
         'Grupa jest zablokowana po przypisaniu promotora',
@@ -1016,7 +987,7 @@ export class GroupsService {
     }
   }
 
-  private async getGroupOrThrow(groupId: string): Promise<Group> {
+  private async getGroupOrThrow(groupId: string): Promise<GroupEntity> {
     const group = await this.groupsRepository.findOne({
       where: { id: groupId },
     });
@@ -1029,8 +1000,8 @@ export class GroupsService {
   }
 
   private toSummary(
-    group: Group,
-    leader: Pick<User, 'id' | 'first_name' | 'last_name'>,
+    group: GroupEntity,
+    leader: Pick<UserEntity, 'id' | 'first_name' | 'last_name'>,
     isMember: boolean,
     myRequestStatus: JoinRequestStatus | null,
     limits: GroupLimits,
@@ -1067,9 +1038,9 @@ export class GroupsService {
   }
 
   private toRequestView(
-    request: JoinRequest,
+    request: JoinRequestEntity,
     user: Pick<
-      User,
+      UserEntity,
       'id' | 'first_name' | 'last_name' | 'student_number' | 'email'
     >,
   ): JoinRequestView {

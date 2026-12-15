@@ -1,42 +1,26 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  JoinColumn,
-  Index,
-} from 'typeorm';
-import { User } from '../users/users.entity';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn, Index } from 'typeorm';
 
-export enum AdminRequestStatus {
-  PENDING = 'pending',
-  APPROVED = 'approved',
-  REJECTED = 'rejected',
-}
+import { AdminRequestStatus } from './admin_requests.types';
+
+import { UserEntity } from '../users/users.entity';
 
 @Entity('admin_requests')
 @Index(['userId', 'status'])
-export class AdminRequest {
+export class AdminRequestEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
-  user: User;
+  user: UserEntity;
 
   @Column({ type: 'text' })
   text: string;
 
-  @Column({
-    type: 'enum',
-    enum: AdminRequestStatus,
-    default: AdminRequestStatus.PENDING,
-  })
+  @Column({ type: 'enum', enum: AdminRequestStatus, default: AdminRequestStatus.PENDING })
   status: AdminRequestStatus;
 
   @Column({ name: 'admin_note', type: 'text', nullable: true })
@@ -45,9 +29,9 @@ export class AdminRequest {
   @Column({ name: 'reviewed_by_id', type: 'uuid', nullable: true })
   reviewedById: string | null;
 
-  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => UserEntity, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'reviewed_by_id' })
-  reviewedBy: User | null;
+  reviewedBy: UserEntity | null;
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;
@@ -58,3 +42,4 @@ export class AdminRequest {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 }
+

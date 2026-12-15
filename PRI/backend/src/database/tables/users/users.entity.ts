@@ -1,27 +1,12 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from 'typeorm';
-import { GroupMember } from '../groups_members/groups_members.entity';
-import { JoinRequest } from '../join_requests/join-requests.entity';
+import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
-export enum UserRole {
-  STUDENT = 'STUDENT',
-  PROMOTOR = 'PROMOTOR',
-  OTHER = 'OTHER',
-}
+import { UserRole, StudentType } from './users.types';
 
-export enum StudentType {
-  DZIENNY = 'DZIENNY',
-  ZAOCZNY = 'ZAOCZNY',
-}
+import { GroupMemberEntity } from '../groups_members/groups_members.entity';
+import { JoinRequestEntity } from '../join_requests/join_requests.entity';
 
 @Entity('users')
-export class User {
+export class UserEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -55,12 +40,7 @@ export class User {
   @Column({ type: 'int', default: 0 })
   max_projects: number;
 
-  @Column({
-    type: 'enum',
-    enum: StudentType,
-    enumName: 'users_student_type_enum',
-    nullable: true,
-  })
+  @Column({ type: 'enum', enum: StudentType, enumName: 'users_student_type_enum', nullable: true })
   student_type: StudentType | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
@@ -69,9 +49,10 @@ export class User {
   @UpdateDateColumn({ type: 'timestamptz' })
   updated_at: Date;
 
-  @OneToMany(() => GroupMember, (member) => member.user)
-  memberships: GroupMember[];
+  @OneToMany(() => GroupMemberEntity, (member) => member.user)
+  memberships: GroupMemberEntity[];
 
-  @OneToMany(() => JoinRequest, (request) => request.user)
-  join_requests: JoinRequest[];
+  @OneToMany(() => JoinRequestEntity, (request) => request.user)
+  join_requests: JoinRequestEntity[];
 }
+

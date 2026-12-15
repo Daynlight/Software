@@ -1,14 +1,6 @@
 import { Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
-import { UserRole } from '../../database/users/users.entity';
+import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { UserRole } from '../../database/tables/users/users.types';
 
 export class SearchAdminUsersQueryDto {
   @IsOptional()

@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
-import { StudentType, User, UserRole } from './users.entity';
+import { StudentType, UserRole } from '../database/tables/users/users.types';
+import { UserEntity } from '../database/tables/users/users.entity';
 
 export interface UsosUserData {
   usosId: number;
@@ -15,19 +16,19 @@ export interface UsosUserData {
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectRepository(User)
-    private readonly usersRepository: Repository<User>,
+    @InjectRepository(UserEntity)
+    private readonly usersRepository: Repository<UserEntity>,
   ) {}
 
-  findById(id: string): Promise<User | null> {
+  findById(id: string): Promise<UserEntity | null> {
     return this.usersRepository.findOne({ where: { id } });
   }
 
-  findByUsosId(usosId: number): Promise<User | null> {
+  findByUsosId(usosId: number): Promise<UserEntity | null> {
     return this.usersRepository.findOne({ where: { usos_id: usosId } });
   }
 
-  async upsertFromUsos(data: UsosUserData): Promise<User> {
+  async upsertFromUsos(data: UsosUserData): Promise<UserEntity> {
     const existing = await this.findByUsosId(data.usosId);
 
     if (existing) {
@@ -53,14 +54,14 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
-  findByRole(role: UserRole): Promise<User[]> {
+  findByRole(role: UserRole): Promise<UserEntity[]> {
     return this.usersRepository.find({
       where: { role },
       order: { last_name: 'ASC', first_name: 'ASC' },
     });
   }
 
-  async findPromotors(search?: string): Promise<User[]> {
+  async findPromotors(search?: string): Promise<UserEntity[]> {
     const qb = this.usersRepository
       .createQueryBuilder('user')
       .where('user.role = :role', { role: UserRole.PROMOTOR })
@@ -84,7 +85,7 @@ export class UsersService {
   async updateMaxProjects(
     userId: string,
     maxProjects: number,
-  ): Promise<User | null> {
+  ): Promise<UserEntity | null> {
     const user = await this.findById(userId);
     if (!user) {
       return null;
@@ -172,7 +173,7 @@ export class UsersService {
     const uniqueIds = [...new Set(ids)];
 
     return this.usersRepository.manager.transaction(async (manager) => {
-      const repo = manager.getRepository(User);
+      const repo = manager.getRepository(UserEntity);
       const users = await repo.find({ where: { id: In(uniqueIds) } });
 
       if (users.length !== uniqueIds.length) {
@@ -227,7 +228,7 @@ export interface AdminUserPage {
   totalPages: number;
 }
 
-function toAdminUser(user: User): AdminUserView {
+function toAdminUser(user: UserEntity): AdminUserView {
   return {
     id: user.id,
     usosId: user.usos_id,

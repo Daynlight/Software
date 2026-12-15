@@ -1,29 +1,12 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Logger,
-  Patch,
-  Post,
-  Query,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CookieOptions, Request, Response } from 'express';
 
-import {
-  HANDSHAKE_COOKIE,
-  HANDSHAKE_TTL_SECONDS,
-  SESSION_COOKIE,
-} from './auth.constants';
+import { HANDSHAKE_COOKIE, HANDSHAKE_TTL_SECONDS, SESSION_COOKIE } from './auth.constants';
 import { AuthenticatedRequest, SessionGuard } from './session.guard';
 import { UsosSessionUser } from './auth.types';
 import { SetStudentTypeDto } from '../dto/set-student-type.dto';
-import { StudentType } from '../../database/users/users.entity';
+import { StudentType } from '../../database/tables/users/users.types';
 
 import { AuthService } from './auth.service';
 

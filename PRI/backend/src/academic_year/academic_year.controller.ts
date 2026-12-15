@@ -1,25 +1,12 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import { AcademicYear } from '../database/academic_year/academic_year.entity';
+
+import { AcademicYearEntity } from '../database/tables/academic_year/academic_year.entity';
+
 import { AdminJwtAuthGuard } from '../auth/admin/guards';
 import { SessionGuard } from '../auth/usos/session.guard';
-import {
-  AcademicYearService,
-  CreateAcademicYearInput,
-  UpdateAcademicYearInput,
-} from './academic_year.service';
+import { AcademicYearService, CreateAcademicYearInput, UpdateAcademicYearInput } from './academic_year.service';
 
-// USOS users: read only
 @ApiTags('academic-years')
 @ApiCookieAuth('pri_session')
 @UseGuards(SessionGuard)
@@ -28,12 +15,11 @@ export class AcademicYearController {
   constructor(private readonly academicYearService: AcademicYearService) {}
 
   @Get(':year')
-  get(@Param('year') year: string): Promise<AcademicYear> {
+  get(@Param('year') year: string): Promise<AcademicYearEntity> {
     return this.academicYearService.get(decodeURIComponent(year));
   }
 }
 
-// Admins: read and edit
 @ApiTags('admin/academic-years')
 @ApiBearerAuth()
 @UseGuards(AdminJwtAuthGuard)
@@ -43,12 +29,12 @@ export class AdminAcademicYearController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() body: CreateAcademicYearInput): Promise<AcademicYear> {
+  create(@Body() body: CreateAcademicYearInput): Promise<AcademicYearEntity> {
     return this.academicYearService.create(body);
   }
 
   @Get(':year')
-  get(@Param('year') year: string): Promise<AcademicYear> {
+  get(@Param('year') year: string): Promise<AcademicYearEntity> {
     return this.academicYearService.get(decodeURIComponent(year));
   }
 
@@ -56,7 +42,7 @@ export class AdminAcademicYearController {
   update(
     @Param('year') year: string,
     @Body() body: UpdateAcademicYearInput,
-  ): Promise<AcademicYear> {
+  ): Promise<AcademicYearEntity> {
     return this.academicYearService.update(decodeURIComponent(year), body);
   }
 }

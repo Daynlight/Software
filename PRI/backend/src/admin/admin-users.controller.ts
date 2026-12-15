@@ -1,16 +1,6 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AdminJwtAuthGuard } from '../auth/admin/guards';
-import { UsersService } from '../database/users/users.service';
+import { UsersService } from '../users/users.service';
 import { SearchAdminUsersQueryDto } from './dto/search-users.dto';
 import { BulkSetPromotorDto, SetPromotorDto } from './dto/set-promotor.dto';
 

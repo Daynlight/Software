@@ -1,5 +1,5 @@
-import { MemberRole } from '../database/groups_members/groups_members.entity';
-import { JoinRequestStatus } from '../database/join_requests/join-requests.entity';
+import { GroupMemberRole } from '../database/tables/groups_members/groups_members.types';
+import { JoinRequestStatus } from '../database/tables/join_requests/join_requests.types';
 import { GroupWarning } from './groups.constants';
 
 export interface GroupLeader {
@@ -28,7 +28,7 @@ export interface GroupSummary {
 
 export interface GroupMemberView {
   id: string;
-  role: MemberRole;
+  role: GroupMemberRole;
   joinedAt: Date;
   user: JoinRequestUser;
 }
@@ -61,3 +61,4 @@ export interface Paginated<T> {
   total: number;
   totalPages: number;
 }
+

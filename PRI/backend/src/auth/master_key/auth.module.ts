@@ -7,7 +7,7 @@ import { UsosOAuthClient } from '../usos/usos-oauth.client';
 import { SessionService } from '../usos/session.service';
 import { SessionGuard } from '../usos/session.guard';
 
-import { UserDBModule } from '../../database/users/users.module';
+import { UsersModule } from '../../users/users.module';
 
 import { MasterKeyAuthController } from './auth.controller';
 import { MasterKeyAuthService } from './auth.service';
@@ -20,7 +20,7 @@ import { MasterKeyAuthService } from './auth.service';
         secret: config.get('sessionSecret'),
       }),
     }),
-    UserDBModule,
+    UsersModule,
   ],
   controllers: [MasterKeyAuthController],
   exports: [JwtModule],

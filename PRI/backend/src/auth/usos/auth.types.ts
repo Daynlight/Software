@@ -1,4 +1,4 @@
-import { StudentType, UserRole } from '../../database/users/users.entity';
+import { StudentType, UserRole } from '../../database/tables/users/users.types';
 
 export interface UsosToken {
   token: string;

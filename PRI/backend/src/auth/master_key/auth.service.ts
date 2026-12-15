@@ -1,13 +1,8 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 
-import { UsersService } from '../../database/users/users.service';
-import { UserRole } from '../../database/users/users.entity';
+import { UsersService } from '../../users/users.service';
+import { UserRole } from '../../database/tables/users/users.types';
 import { SessionService } from '../usos/session.service';
 import { UsosSessionUser } from '../usos/auth.types';
 import { ConfigService } from '@nestjs/config';

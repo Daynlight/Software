@@ -1,17 +1,20 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { GroupEntity } from '../database/tables/groups/groups.entity';
+import { PromotorRequestEntity } from '../database/tables/promotor_request/promotor_request.entity';
+
 import { UsosAuthModule } from '../auth/usos/auth.module';
-import { Group } from '../database/groups/groups.entity';
-import { PromotorRequest } from '../database/promotor-request/promotor-request.entity';
-import { UserDBModule } from '../database/users/users.module';
+import { UsersModule } from '../users/users.module';
+
 import { PromotorsController } from './promotors.controller';
 import { PromotorsService } from './promotors.service';
 
 @Module({
   imports: [
     UsosAuthModule,
-    UserDBModule,
-    TypeOrmModule.forFeature([PromotorRequest, Group]),
+    UsersModule,
+    TypeOrmModule.forFeature([PromotorRequestEntity, GroupEntity]),
   ],
   controllers: [PromotorsController],
   providers: [PromotorsService],

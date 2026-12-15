@@ -1,35 +1,10 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseEnumPipe,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
-import {
-  ApiBadRequestResponse,
-  ApiConflictResponse,
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiForbiddenResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiQuery,
-  ApiTags,
-  ApiUnauthorizedResponse,
-} from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { CurrentUser } from '../auth/usos/current-user.decorator';
 import { UsosSessionUser } from '../auth/usos/auth.types';
 import { SessionGuard } from '../auth/usos/session.guard';
-import { PromotorRequestStatus } from '../database/promotor-request/promotor-request.entity';
+import { PromotorRequestStatus } from '../database/tables/promotor_request/promotor_request.types';
 import { UpdatePromotorCapacityDto } from './dto/update-promotor-capacity.dto';
 import { PromotorRequestView, PromotorsService } from './promotors.service';
 import { PromotorCapacity, PromotorSummary } from './promotors.types';

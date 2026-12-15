@@ -5,7 +5,6 @@ import { SessionGuard } from '../auth/usos/session.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ProfileService, ProfileView } from './profile.service';
 
-/** A user can only read and change their own profile. */
 @UseGuards(SessionGuard)
 @Controller('profile')
 export class ProfileController {

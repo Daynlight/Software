@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
-import configuration from './config/configuration';
-import { validateEnvironment } from './config/environment';
-
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+
+import configuration from './config/configuration';
+import { validateEnvironment } from './config/environment';
 
 import { UsosAuthModule } from './auth/usos/auth.module';
 import { MasterKeyAuthModule } from './auth/master_key/auth.module';
@@ -18,6 +18,7 @@ import { AcademicYearModule } from './academic_year/academic_year.module';
 import { ProfileModule } from './profile/profile.module';
 import { AdminsModule } from './admin/admin.module';
 import { AdminRequestsModule } from './admin_requests/admin_requests.module';
+import { UsersModule } from './users/users.module'
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AdminRequestsModule } from './admin_requests/admin_requests.module';
     ProfileModule,
     AdminsModule,
     AdminRequestsModule,
+    UsersModule
   ],
   controllers: [AppController],
   providers: [AppService],

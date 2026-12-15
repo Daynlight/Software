@@ -1,23 +1,14 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { Group } from '../database/groups/groups.entity';
-import {
-  JoinRequest,
-  JoinRequestStatus,
-} from '../database/join_requests/join-requests.entity';
-import {
-  PromotorRequest,
-  PromotorRequestStatus,
-} from '../database/promotor-request/promotor-request.entity';
-import { User, UserRole } from '../database/users/users.entity';
-import { UsersService } from '../database/users/users.service';
+import { GroupEntity } from '../database/tables/groups/groups.entity';
+import { JoinRequestEntity } from '../database/tables/join_requests/join_requests.entity';
+import { JoinRequestStatus } from '../database/tables/join_requests/join_requests.types';
+import { PromotorRequestEntity } from '../database/tables/promotor_request/promotor_request.entity';
+import { PromotorRequestStatus } from '../database/tables/promotor_request/promotor_request.types';
+import { UserEntity } from '../database/tables/users/users.entity'; 
+import { UserRole } from '../database/tables/users/users.types';
+import { UsersService } from '../users/users.service';
 import { PromotorCapacity, PromotorSummary } from './promotors.types';
 
 export interface PromotorRequestView {
@@ -36,14 +27,14 @@ export interface PromotorRequestView {
 export class PromotorsService {
   constructor(
     private readonly usersService: UsersService,
-    @InjectRepository(PromotorRequest)
-    private readonly promotorRequestsRepo: Repository<PromotorRequest>,
-    @InjectRepository(Group)
-    private readonly groupsRepo: Repository<Group>,
+    @InjectRepository(PromotorRequestEntity)
+    private readonly promotorRequestsRepo: Repository<PromotorRequestEntity>,
+    @InjectRepository(GroupEntity)
+    private readonly groupsRepo: Repository<GroupEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
-  private toRequestView(req: PromotorRequest): PromotorRequestView {
+  private toRequestView( req: PromotorRequestEntity): PromotorRequestView {
     const groupRecord = req.group as unknown as {
       name?: string;
     } | null;
@@ -64,7 +55,7 @@ export class PromotorsService {
   }
 
   private getGroupLeaderId(
-    group: Group | null | undefined,
+    group: GroupEntity | null | undefined,
   ): string | undefined {
     if (!group) return undefined;
     const groupRecord = group as unknown as {
@@ -77,7 +68,7 @@ export class PromotorsService {
     );
   }
 
-  private async getPromotorOrThrow(promotorId: string): Promise<User> {
+  private async getPromotorOrThrow(promotorId: string): Promise<UserEntity> {
     const user = await this.usersService.findById(promotorId);
     if (!user) {
       throw new NotFoundException('Promotor nie istnieje.');
@@ -184,7 +175,7 @@ export class PromotorsService {
   ): Promise<PromotorRequestView> {
     const { saved, group, promotor } = await this.dataSource.transaction(
       async (manager) => {
-        const group = await manager.findOne(Group, {
+        const group = await manager.findOne(GroupEntity, {
           where: { id: groupId },
           lock: { mode: 'pessimistic_write' },
         });
@@ -203,7 +194,7 @@ export class PromotorsService {
           );
         }
 
-        const promotor = await manager.findOne(User, {
+        const promotor = await manager.findOne(UserEntity, {
           where: { id: promotorId },
           lock: { mode: 'pessimistic_write' },
         });
@@ -217,7 +208,7 @@ export class PromotorsService {
         }
 
         const existingPendingToPromotor = await manager.findOne(
-          PromotorRequest,
+          PromotorRequestEntity,
           {
             where: {
               group_id: groupId,
@@ -232,7 +223,7 @@ export class PromotorsService {
           );
         }
 
-        const acceptedProjects = await manager.count(Group, {
+        const acceptedProjects = await manager.count(GroupEntity, {
           where: { promotor_id: promotorId },
         });
         if (acceptedProjects >= promotor.max_projects) {
@@ -241,14 +232,14 @@ export class PromotorsService {
           );
         }
 
-        const request = manager.create(PromotorRequest, {
+        const request = manager.create(PromotorRequestEntity, {
           group_id: groupId,
           promotor_id: promotorId,
           created_by_id: actorUserId,
           status: PromotorRequestStatus.PENDING,
           message: null,
         });
-        const saved = await manager.save(PromotorRequest, request);
+        const saved = await manager.save(PromotorRequestEntity, request);
 
         return { saved, group, promotor };
       },
@@ -277,7 +268,7 @@ export class PromotorsService {
 
     const { req, promotor, group } = await this.dataSource.transaction(
       async (manager) => {
-        const requestRef = await manager.findOne(PromotorRequest, {
+        const requestRef = await manager.findOne(PromotorRequestEntity, {
           where: { id: requestId },
         });
 
@@ -285,7 +276,7 @@ export class PromotorsService {
           throw new NotFoundException('Zgłoszenie do promotora nie istnieje.');
         }
 
-        const groupEntity = await manager.findOne(Group, {
+        const groupEntity = await manager.findOne(GroupEntity, {
           where: { id: requestRef.group_id },
           lock: { mode: 'pessimistic_write' },
         });
@@ -299,7 +290,7 @@ export class PromotorsService {
         }
 
         const lockedReq = await manager
-          .getRepository(PromotorRequest)
+          .getRepository(PromotorRequestEntity)
           .createQueryBuilder('req')
           .setLock('pessimistic_write')
           .where('req.id = :requestId', { requestId })
@@ -321,7 +312,7 @@ export class PromotorsService {
           );
         }
 
-        const promotor = await manager.findOne(User, {
+        const promotor = await manager.findOne(UserEntity, {
           where: { id: lockedReq.promotor_id },
           lock: { mode: 'pessimistic_write' },
         });
@@ -329,7 +320,7 @@ export class PromotorsService {
           throw new ForbiddenException('Użytkownik nie jest już promotorem.');
         }
 
-        const acceptedProjects = await manager.count(Group, {
+        const acceptedProjects = await manager.count(GroupEntity, {
           where: { promotor_id: promotor.id },
         });
         if (acceptedProjects >= promotor.max_projects) {
@@ -340,17 +331,17 @@ export class PromotorsService {
 
         const acceptedAt = new Date();
         groupEntity.promotor_id = lockedReq.promotor_id;
-        await manager.save(Group, groupEntity);
+        await manager.save(GroupEntity, groupEntity);
 
         lockedReq.status = PromotorRequestStatus.ACCEPTED;
         if (trimmedMessage) {
           lockedReq.message = trimmedMessage;
         }
 
-        const updatedReq = await manager.save(PromotorRequest, lockedReq);
+        const updatedReq = await manager.save(PromotorRequestEntity, lockedReq);
 
         await manager.update(
-          JoinRequest,
+          JoinRequestEntity,
           {
             group_id: lockedReq.group_id,
             status: JoinRequestStatus.PENDING,
@@ -364,7 +355,7 @@ export class PromotorsService {
 
         if (acceptedProjects + 1 >= promotor.max_projects) {
           await manager.update(
-            PromotorRequest,
+            PromotorRequestEntity,
             {
               promotor_id: promotor.id,
               status: PromotorRequestStatus.PENDING,
@@ -379,7 +370,7 @@ export class PromotorsService {
         await manager
           .createQueryBuilder()
           .delete()
-          .from(PromotorRequest)
+          .from(PromotorRequestEntity)
           .where('group_id = :groupId', { groupId: lockedReq.group_id })
           .andWhere('id != :requestId', { requestId: lockedReq.id })
           .andWhere('status = :status', {
@@ -418,7 +409,7 @@ export class PromotorsService {
     const { req, promotor, group } = await this.dataSource.transaction(
       async (manager) => {
         const lockedReq = await manager
-          .getRepository(PromotorRequest)
+          .getRepository(PromotorRequestEntity)
           .createQueryBuilder('req')
           .setLock('pessimistic_write')
           .where('req.id = :requestId', { requestId })
@@ -442,12 +433,12 @@ export class PromotorsService {
 
         lockedReq.status = PromotorRequestStatus.REJECTED;
         lockedReq.message = trimmedMessage;
-        const savedReq = await manager.save(PromotorRequest, lockedReq);
+        const savedReq = await manager.save(PromotorRequestEntity, lockedReq);
 
         const promotorEntity = await this.usersService.findById(
           savedReq.promotor_id,
         );
-        const groupEntity = await manager.findOne(Group, {
+        const groupEntity = await manager.findOne(GroupEntity, {
           where: { id: savedReq.group_id },
         });
 

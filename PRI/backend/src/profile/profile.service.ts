@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../database/users/users.entity';
+
+import { UserEntity } from '../database/tables/users/users.entity';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 export interface ProfileView {
@@ -12,7 +13,7 @@ export interface ProfileView {
 @Injectable()
 export class ProfileService {
   constructor(
-    @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(UserEntity) private readonly users: Repository<UserEntity>,
   ) {}
 
   async get(userId: string): Promise<ProfileView> {
@@ -33,7 +34,7 @@ export class ProfileService {
     return this.toView(await this.users.save(user));
   }
 
-  private async findUser(id: string): Promise<User> {
+  private async findUser(id: string): Promise<UserEntity> {
     const user = await this.users.findOne({ where: { id } });
 
     if (!user) {
@@ -43,7 +44,7 @@ export class ProfileService {
     return user;
   }
 
-  private toView(user: User): ProfileView {
+  private toView(user: UserEntity): ProfileView {
     return { about: user.about ?? '', skills: user.skills ?? '' };
   }
 }

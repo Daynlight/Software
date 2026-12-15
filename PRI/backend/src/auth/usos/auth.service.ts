@@ -1,17 +1,12 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { HandshakeCookieService } from './handshake-cookie.service';
 import { SessionService } from './session.service';
 import { UsosOAuthClient } from './usos-oauth.client';
 import { UsosSessionUser } from './auth.types';
-import { UsersService } from '../../database/users/users.service';
-import { StudentType, UserRole } from '../../database/users/users.entity';
+import { UsersService } from '../../users/users.service';
+import { StudentType, UserRole } from '../../database/tables/users/users.types';
 
 export interface LoginStart {
   authorizationUrl: string;

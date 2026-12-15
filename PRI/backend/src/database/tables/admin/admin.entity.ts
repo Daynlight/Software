@@ -1,12 +1,7 @@
-import {
-  Column,
-  CreateDateColumn,
-  Entity,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('admins')
-export class Admin {
+export class AdminEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -25,3 +20,4 @@ export class Admin {
   @CreateDateColumn()
   createdAt: Date;
 }
+
