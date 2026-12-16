@@ -11,6 +11,7 @@ import { CreateAdminRequests1796603400001 } from './migrations/1796603400001-Cre
 import { UpdateGroupsMemberCountCheckConstraint1765209600000 } from './migrations/1765209600000-UpdateGroupsMemberCountCheckConstraint';
 import { UpdateGroupConstraints1765220600000 } from './migrations/1765220600000-UpdateGroupConstraints';
 import { AddPreviousRoleToUsers1796603400002 } from './migrations/1796603400002-AddPreviousRoleToUsers';
+import { StudentAds1796603400003 } from './migrations/1796603400003-StudentAds';
 import { AddStudentType1733500000000 } from './migrations/1733500000000-AddStudentType';
 import { AddUserMaxProjectsAndFields1733707626000 } from './migrations/1733707626000-AddUserMaxProjectsAndFields';
 import { User } from './users/users.entity';
@@ -54,6 +55,7 @@ export const AppDataSource = new DataSource({
     UpdateGroupsMemberCountCheckConstraint1765209600000,
     UpdateGroupConstraints1765220600000,
     AddPreviousRoleToUsers1796603400002,
+    StudentAds1796603400003,
     AddStudentType1733500000000,
     AddUserMaxProjectsAndFields1733707626000,
   ],

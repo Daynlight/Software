@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { publishStudentAd } from "../../lib/student-ads-client";
 import StudentAdForm from "./StudentAdForm";
 
-const push = jest.fn();
+const mockPush = jest.fn();
 
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 jest.mock("../../lib/student-ads-client", () => ({
@@ -13,18 +13,27 @@ jest.mock("../../lib/student-ads-client", () => ({
 }));
 
 const publishMock = publishStudentAd as jest.Mock;
-const author = { id: "user-1", firstName: "Jan", lastName: "Kowalski" };
 
 describe("StudentAdForm", () => {
   beforeEach(() => {
-    push.mockReset();
+    mockPush.mockReset();
     publishMock.mockReset();
     publishMock.mockResolvedValue({});
   });
 
+  it("allows retry after a failed request", async () => {
+    publishMock.mockRejectedValueOnce(new Error());
+    render(<StudentAdForm initial={{ about: "Szukam grupy", skills: "SQL" }} />);
+    const button = screen.getByRole("button", { name: "Opublikuj ogłoszenie" });
+    fireEvent.click(button);
+    expect(await screen.findByText(/Nie udało się/)).toBeInTheDocument();
+    expect(button).toBeEnabled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("prefills the fields from the profile", () => {
     render(
-      <StudentAdForm author={author} initial={{ about: "Opis z profilu", skills: "SQL" }} />,
+      <StudentAdForm initial={{ about: "Opis z profilu", skills: "SQL" }} />,
     );
 
     expect(screen.getByLabelText("O mnie")).toHaveValue("Opis z profilu");
@@ -32,7 +41,7 @@ describe("StudentAdForm", () => {
   });
 
   it("shows validation errors and does not publish", () => {
-    render(<StudentAdForm author={author} initial={{ about: "", skills: "" }} />);
+    render(<StudentAdForm initial={{ about: "", skills: "" }} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Opublikuj ogłoszenie" }));
 
@@ -42,7 +51,7 @@ describe("StudentAdForm", () => {
   });
 
   it("publishes the trimmed ad and returns to the list", async () => {
-    render(<StudentAdForm author={author} initial={{ about: "", skills: "" }} />);
+    render(<StudentAdForm initial={{ about: "", skills: "" }} />);
 
     fireEvent.change(screen.getByLabelText("O mnie"), {
       target: { value: "  Szukam grupy webowej  " },
@@ -55,8 +64,8 @@ describe("StudentAdForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Opublikuj ogłoszenie" }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/gielda/studenci"));
-    expect(publishMock).toHaveBeenCalledWith(author, {
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/gielda/studenci"));
+    expect(publishMock).toHaveBeenCalledWith({
       about: "Szukam grupy webowej",
       skills: "React",
       interests: "gry",

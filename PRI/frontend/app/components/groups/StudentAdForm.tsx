@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import {
   publishStudentAd,
-  StudentAdAuthor,
 } from "../../lib/student-ads-client";
 
 const field =
@@ -14,10 +13,8 @@ const label = "mb-1 block text-sm font-semibold leading-5";
 const hint = "mt-1 text-xs leading-4 text-muted";
 
 export default function StudentAdForm({
-  author,
   initial,
 }: {
-  author: StudentAdAuthor;
   initial: { about: string; skills: string };
 }) {
   const router = useRouter();
@@ -44,12 +41,17 @@ export default function StudentAdForm({
     }
 
     setSaving(true);
-    await publishStudentAd(author, {
-      about: about.trim(),
-      skills: skills.trim(),
-      interests: interests.trim(),
-    });
-    router.push("/gielda/studenci");
+    try {
+      await publishStudentAd({
+        about: about.trim(),
+        skills: skills.trim(),
+        interests: interests.trim(),
+      });
+      router.push("/gielda/studenci");
+    } catch {
+      setErrors(["Nie udało się opublikować ogłoszenia. Spróbuj ponownie."]);
+      setSaving(false);
+    }
   }
 
   return (

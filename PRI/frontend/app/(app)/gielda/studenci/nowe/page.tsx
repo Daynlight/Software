@@ -88,10 +88,6 @@ export default function NewStudentAdPage() {
           Liderzy grup zobaczą Twoje ogłoszenie i będą mogli zaprosić Cię do
           zespołu. Możesz mieć jedno ogłoszenie, nowe zastępuje poprzednie.
         </p>
-        <p className="mt-5 border border-border bg-surface p-3 text-sm">
-          Dane przykładowe: ogłoszenie zapisuje się tylko w przeglądarce do
-          odświeżenia strony.
-        </p>
       </header>
 
       <section
@@ -102,11 +98,6 @@ export default function NewStudentAdPage() {
           Treść ogłoszenia
         </h2>
         <StudentAdForm
-          author={{
-            id: user.id,
-            firstName: user.firstName,
-            lastName: user.lastName,
-          }}
           initial={{
             about: profile?.about ?? "",
             skills: profile?.skills ?? "",

@@ -7,7 +7,9 @@ import { canUseGroups } from "../../../lib/roles";
 import { useMyGroup } from "../../../lib/use-my-group";
 import {
   fetchStudentAds,
-  StudentAd,
+  ListedStudentAd,
+  inviteStudent,
+  respondToInvitation,
   StudentAdFilters,
   withdrawStudentAd,
 } from "../../../lib/student-ads-client";
@@ -23,12 +25,14 @@ export default function StudentAdsPage() {
   const user = useSessionUser();
   const [draft, setDraft] = useState<StudentAdFilters>(initialFilters);
   const [applied, setApplied] = useState<StudentAdFilters>(initialFilters);
-  const [ads, setAds] = useState<StudentAd[] | null>(null);
+  const [ads, setAds] = useState<ListedStudentAd[] | null>(null);
 
-  const [invitedIds, setInvitedIds] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [responding, setResponding] = useState(false);
+  const [notice, setNotice] = useState("");
   const userId = user?.id;
   
-  const { group: myGroup, status: groupStatus } = useMyGroup(
+  const { group: myGroup, status: groupStatus, refresh } = useMyGroup(
     user && canUseGroups(user.role) ? user.id : null,
   );
 
@@ -43,6 +47,8 @@ export default function StudentAdsPage() {
       if (active) {
         setAds(loaded);
       }
+    }).catch(() => {
+      if (active) setError("Nie udało się pobrać ogłoszeń.");
     });
 
     return () => {
@@ -67,15 +73,49 @@ export default function StudentAdsPage() {
     !myGroup.isFull &&
     !myGroup.isLocked;
 
-  const currentUserId = user.id;
-
   async function handleWithdraw() {
-    await withdrawStudentAd(currentUserId);
-    setAds(null);
-    setApplied({ ...applied });
+    setError("");
+    try {
+      await withdrawStudentAd();
+      setApplied({ ...applied });
+    } catch {
+      setError("Nie udało się wycofać ogłoszenia.");
+    }
+  }
+
+  async function handleInvite(adId: string, groupId: string) {
+    setError("");
+    try {
+      await inviteStudent(adId, groupId);
+      setApplied({ ...applied });
+    } catch {
+      setError("Nie udało się wysłać zaproszenia.");
+    }
+  }
+
+  async function respond(adId: string, groupId: string, decision: "accept" | "reject") {
+    setResponding(true);
+    setError("");
+    setNotice("");
+    try {
+      await respondToInvitation(adId, groupId, decision);
+      if (decision === "accept") {
+        setNotice("Zaproszenie przyjęte. Jesteś w grupie.");
+        void refresh();
+      } else {
+        setNotice("Zaproszenie odrzucone.");
+      }
+      setAds(null);
+      setApplied(current => ({ ...current }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Nie udało się odpowiedzieć na zaproszenie.");
+    } finally {
+      setResponding(false);
+    }
   }
 
   function applyFilters(next: StudentAdFilters) {
+    setError("");
     setAds(null);
     setDraft(next);
     setApplied(next);
@@ -101,10 +141,8 @@ export default function StudentAdsPage() {
         <GieldaTabs active="students" />
       </div>
 
-      <p className="mt-6 border border-border bg-surface p-3 text-sm">
-        Dane przykładowe: ogłoszenia studentów nie są jeszcze obsługiwane
-        przez serwer.
-      </p>
+      {error && <p role="alert" className="mt-6">{error}</p>}
+      {notice && <p role="status" className="mt-6 font-medium text-success">{notice}</p>}
 
       <form
         aria-label="Filtry ogłoszeń studentów"
@@ -188,7 +226,7 @@ export default function StudentAdsPage() {
           )}
         </div>
 
-        {!ads && (
+        {!ads && !error && (
           <p role="status" className="py-10 text-muted">
             Pobieranie ogłoszeń…
           </p>
@@ -235,10 +273,34 @@ export default function StudentAdsPage() {
                     <dd className="font-medium">{ad.interests}</dd>
                   </div>
                 </dl>
+                {ad.invitations.length > 0 && (
+                  <div className="mt-4 border-t border-border pt-3">
+                    <p className="font-semibold">Zaproszenia do grup</p>
+                    <p className="text-sm text-muted">
+                      Po przyjęciu zaproszenia Twoje ogłoszenie i pozostałe zaproszenia znikną.
+                    </p>
+                    {ad.invitations.map(({ groupId, name }) => (
+                      <div key={groupId} className="mt-3 flex flex-wrap items-center gap-4">
+                        <span className="font-medium">{name}</span>
+                        <button type="button" disabled={responding}
+                          onClick={() => respond(ad.id, groupId, "accept")}
+                          className="min-h-11 rounded-[2px] bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+                          Zaakceptuj
+                        </button>
+                        <button type="button" disabled={responding}
+                          onClick={() => respond(ad.id, groupId, "reject")}
+                          className="min-h-11 text-sm font-medium text-danger underline underline-offset-4 disabled:opacity-60">
+                          Odrzuć
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {ad.userId === user.id && (
                   <button
                     type="button"
                     onClick={handleWithdraw}
+                    disabled={responding}
                     className="mt-4 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Wycofaj ogłoszenie
@@ -246,14 +308,14 @@ export default function StudentAdsPage() {
                 )}
                 {ad.userId !== user.id && canInvite && (
                   <div className="mt-4">
-                    {invitedIds.includes(ad.id) ? (
+                    {ad.invited ? (
                       <p role="status" className="text-sm font-semibold text-success">
                         Zaproszenie wysłane
                       </p>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setInvitedIds([...invitedIds, ad.id])}
+                        onClick={() => handleInvite(ad.id, myGroup.id)}
                         className="min-h-11 rounded-[2px] bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         Zaproś do grupy
