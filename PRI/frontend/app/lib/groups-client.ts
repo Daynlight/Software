@@ -140,7 +140,7 @@ async function readErrorMessage(response: Response): Promise<string> {
   }
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     credentials: "same-origin",
     ...init,
@@ -161,7 +161,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-function buildQuery(params: object): string {
+export function buildQuery(params: object): string {
   const search = new URLSearchParams();
 
   for (const [key, value] of Object.entries(params)) {

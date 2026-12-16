@@ -677,6 +677,26 @@ export class GroupsService {
     };
   }
 
+  async lockForInvitation(
+    manager: EntityManager,
+    user: UsosSessionUser,
+    groupId: string,
+    action: 'invite' | 'accept',
+  ): Promise<Group> {
+    this.assertStudent(user);
+    const limits = await this.getGroupLimits();
+    this.assertGroupFormationOpen(limits);
+    const group = await this.lockGroup(manager, groupId);
+    if (action === 'invite') {
+      await this.assertLeaderMembership(manager, groupId, user.id);
+    }
+    this.assertUnlocked(group);
+    if (group.member_count >= this.getEffectiveMaxMembers(group, limits)) {
+      throw new ConflictException('Grupa nie ma wolnych miejsc');
+    }
+    return group;
+  }
+
   async requestToJoin(
     user: UsosSessionUser,
     groupId: string,

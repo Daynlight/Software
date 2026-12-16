@@ -9,6 +9,8 @@ import { UserDBModule } from '../database/users/users.module';
 import { GroupsController } from './groups.controller';
 import { AcademicYear } from '../database/academic_year/academic_year.entity';
 import { GroupsService } from './groups.service';
+import { StudentAdsController } from './student-ads.controller';
+import { StudentAdsService } from './student-ads.service';
 
 @Module({
   imports: [
@@ -16,7 +18,7 @@ import { GroupsService } from './groups.service';
     UsosAuthModule,
     UserDBModule,
   ],
-  controllers: [GroupsController],
-  providers: [GroupsService, SessionGuard],
+  controllers: [GroupsController, StudentAdsController],
+  providers: [GroupsService, StudentAdsService, SessionGuard],
 })
 export class GroupsModule {}

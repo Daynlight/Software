@@ -118,6 +118,22 @@ INSERT INTO join_requests (group_id, user_id, status) VALUES
   ('11111111-1111-4111-8111-111111111111', '10000000-0000-4000-8000-000000000017', 'PENDING'),
   ('22222222-2222-4222-8222-222222222222', '10000000-0000-4000-8000-000000000009', 'PENDING');
 
+-- Demo accounts for the student board. Only publish for newly created users.
+WITH samples(usos_id, first_name, last_name, about, skills, interests) AS (
+  VALUES
+    (910001, 'Anna', 'Przykładowa', 'Szukam zespołu do projektu z aplikacją webową. Mam doświadczenie w pracy w małych grupach.', 'React, TypeScript, Figma', 'interfejsy użytkownika, dostępność'),
+    (910002, 'Bartek', 'Testowy', 'Interesuje mnie część serwerowa i bazy danych. Chętnie dołączę do grupy, która ma już pomysł.', 'Node.js, PostgreSQL, Docker', 'bazy danych, automatyzacja'),
+    (910003, 'Celina', 'Wzorcowa', 'Wolę pracować nad projektami z elementami uczenia maszynowego. Mogę prowadzić dokumentację.', 'Python, analiza danych', 'uczenie maszynowe, dokumentacja'),
+    (910004, 'Dawid', 'Próbny', 'Szukam grupy mobilnej. Piszę w Kotlinie i znam podstawy Fluttera.', 'Kotlin, Flutter', 'aplikacje mobilne')
+), created AS (
+  INSERT INTO users (usos_id, first_name, last_name, about, skills, role)
+  SELECT usos_id, first_name, last_name, about, skills, 'STUDENT' FROM samples
+  ON CONFLICT (usos_id) DO NOTHING
+  RETURNING id, usos_id
+)
+INSERT INTO student_ads (user_id, about, skills, interests)
+SELECT id, about, skills, interests FROM created JOIN samples USING (usos_id);
+
 COMMIT;
 SQL
 
