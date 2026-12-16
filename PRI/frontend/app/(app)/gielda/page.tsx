@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import GieldaTabs from "../../components/groups/GieldaTabs";
 import GroupBoardRow from "../../components/groups/GroupBoardRow";
 import GroupFilters, {
   GroupFilterValues,
@@ -134,6 +135,10 @@ export default function GroupMarketPage() {
           </p>
         </div>
       </header>
+
+      <div className="mt-8">
+        <GieldaTabs active="groups" />
+      </div>
 
       {!canJoin && (
         <p className="mt-6 border-l-2 border-danger pl-4 text-sm leading-6 text-danger">

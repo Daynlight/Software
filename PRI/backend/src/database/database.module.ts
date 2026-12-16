@@ -16,6 +16,7 @@ import { UpdateGroupConstraints1765220600000 } from './migrations/1765220600000-
 import { CreateAdmins1796603400000 } from './migrations/1796603400000-CreateAdmins';
 import { CreateAdminRequests1796603400001 } from './migrations/1796603400001-CreateAdminRequests';
 import { AddPreviousRoleToUsers1796603400002 } from './migrations/1796603400002-AddPreviousRoleToUsers';
+import { StudentAds1796603400003 } from './migrations/1796603400003-StudentAds';
 import { AddUserMaxProjectsAndFields1733707626000 } from './migrations/1733707626000-AddUserMaxProjectsAndFields';
 import { UserDBModule } from './users/users.module';
 
@@ -47,6 +48,7 @@ import { UserDBModule } from './users/users.module';
             UpdateGroupsMemberCountCheckConstraint1765209600000,
             UpdateGroupConstraints1765220600000,
             AddPreviousRoleToUsers1796603400002,
+            StudentAds1796603400003,
             AddStudentType1733500000000,
             AddUserMaxProjectsAndFields1733707626000,
           ],
